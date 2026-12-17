@@ -1,0 +1,22 @@
+{
+  "name": "Punto Criollo — Restaurante Campestre",
+  "short_name": "Punto Criollo",
+  "description": "Restaurante campestre de comida criolla norteña, ceviches y especiales en Pampa La Victoria, Sector La Cría.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF6EF",
+  "theme_color": "#F6911D",
+  "lang": "es-PE",
+  "icons": [
+    {
+      "src": "assets/images/favicon-64.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/images/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
