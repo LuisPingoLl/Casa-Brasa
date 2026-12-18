@@ -19,6 +19,18 @@ window.RESTAURANT_DATA = {
     facebookLabel: "Punto Criollo Restaurante Campestre",
     facebookUrl: "https://www.facebook.com/restaurantecampestrepuntocriollo",
     reservationPrefix: "PC",
+    rating: "4.1",
+    reviewCount: 17,
+  },
+
+  legal: {
+    businessName: "Punto Criollo Restaurante Campestre S.A.C.",
+    ruc: "",
+    claimsEndpoint: "",
+  },
+
+  integrations: {
+    reviewsApiUrl: "",
   },
 
   location: {
@@ -44,6 +56,11 @@ window.RESTAURANT_DATA = {
     { dayIndex: 5, day: "Viernes", open: "09:00", close: "19:00", label: "09:00 – 19:00", closed: false },
     { dayIndex: 6, day: "Sábado", open: "09:00", close: "19:00", label: "09:00 – 19:00", closed: false },
     { dayIndex: 0, day: "Domingo", open: "09:00", close: "19:00", label: "09:00 – 19:00", closed: false },
+  ],
+
+  // Excepciones por feriados o fechas especiales (formato YYYY-MM-DD)
+  specialDates: [
+    // Ejemplo: { date: "2026-12-25", open: "10:00", close: "18:00", label: "Navidad: 10:00 – 18:00", closed: false },
   ],
 
   menuCategories: [
@@ -73,6 +90,7 @@ window.RESTAURANT_DATA = {
       allergens: "Pescado",
       image: "assets/images/dish-ceviche.jpg",
       imageWebp: "assets/images/dish-ceviche-480w.webp",
+      imageAvif: "assets/images/dish-ceviche-480w.avif",
     },
     {
       id: "ceviche-mixto",
@@ -219,6 +237,7 @@ window.RESTAURANT_DATA = {
       allergens: "Soya",
       image: "assets/images/dish-steak.jpg",
       imageWebp: "assets/images/dish-steak-480w.webp",
+      imageAvif: "assets/images/dish-steak-480w.avif",
     },
     {
       id: "caldo-de-gallina",
@@ -460,6 +479,7 @@ window.RESTAURANT_DATA = {
       allergens: "Libre de alérgenos mayores",
       image: "assets/images/cocktail-terrace.jpg",
       imageWebp: "assets/images/cocktail-terrace-480w.webp",
+      imageAvif: "assets/images/cocktail-terrace-480w.avif",
     },
     {
       id: "chicha-de-jora",
@@ -514,14 +534,37 @@ window.RESTAURANT_DATA = {
       allergens: "Libre de alérgenos mayores",
     },
     {
-      id: "carta-barra-abierta",
+      id: "barra-cervezas",
       category: "bebidas",
-      name: "Carta de Barra & Cervezas (Carta Abierta)",
+      name: "Cervezas Heladas (Carta de Barra)",
       description:
-        "Contamos con barra abierta: cervezas bien heladas, macerados, chilcanos y bebidas de temporada. Consulta opciones y disponibilidad directamente en barra o por WhatsApp.",
+        "Pilsen Callao, Cristal, Cusqueña Dorada, Negra o Trigo en botella o balde bien helado. Carta abierta sujeta a disponibilidad del día.",
       priceText: "Consultar en barra",
+      barInquiry: true,
+      tags: ["compartir"],
+      allergens: "Cebada / Gluten",
+    },
+    {
+      id: "barra-cocteles",
+      category: "bebidas",
+      name: "Chilcanos & Cócteles de Barra (Carta Abierta)",
+      description:
+        "Chilcano clásico o de maracuyá, Pisco Sour, Cuba Libre y preparados refrescantes al instante en barra.",
+      priceText: "Consultar en barra",
+      barInquiry: true,
       tags: ["chef"],
-      allergens: "Consultar según bebida",
+      allergens: "Consultar según cóctel",
+    },
+    {
+      id: "barra-macerados",
+      category: "bebidas",
+      name: "Macerados & Bebidas de Temporada (Carta Abierta)",
+      description:
+        "Macerados norteños, rondas de brindis y bebidas especiales disponibles directamente en barra.",
+      priceText: "Consultar en barra",
+      barInquiry: true,
+      tags: [],
+      allergens: "Consultar en barra",
     },
   ],
 
@@ -571,8 +614,30 @@ window.RESTAURANT_DATA = {
     ],
   },
 
-  // Reseñas verificadas de Google Maps (pega aquí reseñas reales de tu ficha oficial; si está vacío se muestra el enlace directo a Google Maps)
-  reviews: [],
+  // Reseñas reales tomadas de la ficha pública de Google Maps (https://maps.app.goo.gl/j6wVV4BLw4PUnVQN6)
+  reviews: [
+    {
+      author: "Larcery Díaz Barrantes",
+      role: "Local Guide · Almuerzo en el local",
+      rating: 4,
+      text: "Buen ambiente, lindo lugar. Hay una buena piscina y canchita de fulbito excelente.",
+      date: "Google Maps · Hace 2 años",
+    },
+    {
+      author: "Segundo Coronel moreno",
+      role: "Cliente verificado · Google Maps",
+      rating: 5,
+      text: "Se come rico y el medio ambiente es saludable y la zona es tranquila.",
+      date: "Google Maps · Hace 2 años",
+    },
+    {
+      author: "Walter CONDOR S.",
+      role: "Local Guide · Google Maps",
+      rating: 5,
+      text: "Excelente, los recomiendo.",
+      date: "Google Maps · Hace 1 mes",
+    },
+  ],
 
   faqs: [
     {

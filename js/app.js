@@ -1,13 +1,15 @@
 /**
  * Punto Criollo — Restaurante Campestre
- * Lógica interactiva, validación segura, accesibilidad WAI-ARIA y envío por WhatsApp.
+ * Lógica interactiva, validación segura, accesibilidad WAI-ARIA, pre-orden y envío por WhatsApp.
  */
 (function () {
   "use strict";
 
   const DATA = window.RESTAURANT_DATA;
   const STORAGE_KEY = "punto_criollo_reservations_v1";
+  const MENU_STATE_KEY = "punto_criollo_menu_state_v1";
   const RETENTION_DAYS = 7;
+  const SUBMIT_COOLDOWN_MS = 5000;
 
   const state = {
     activeCategory: "all",
@@ -17,6 +19,8 @@
     lastConfirmedReservation: null,
     activeGalleryIndex: -1,
     lastFocusedElement: null,
+    preorderItems: [],
+    lastReservationSubmitAt: 0,
   };
 
   /* ------------------------------------------------------------------------
@@ -32,15 +36,19 @@
 
   function formatPrice(amount) {
     const num = Number(amount);
-    if (Number.isInteger(num)) {
-      return `S/ ${num}`;
-    }
-    return `S/ ${num.toFixed(2)}`;
+    return Number.isInteger(num) ? `S/ ${num}` : `S/ ${num.toFixed(2)}`;
   }
 
   function timeToMinutes(hhmm) {
     const [h, m] = hhmm.split(":").map(Number);
     return h * 60 + m;
+  }
+
+  function formatTime12h(hhmm) {
+    const [h, m] = hhmm.split(":").map(Number);
+    const suffix = h >= 12 ? "p. m." : "a. m.";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
   }
 
   function getTodayISO() {
@@ -111,8 +119,52 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
   }
 
-  function getDigitsCount(value) {
-    return value.replace(/\D/g, "").length;
+  function isValidPeruvianPhone(raw) {
+    const digits = raw.replace(/\D/g, "");
+    // Rechaza secuencias repetidas como 000000000 o 1111111
+    if (/^(\d)\1+$/.test(digits)) return false;
+    // Móvil peruano: 9XXXXXXXX (9 dígitos) o +51 9XXXXXXXX (11 dígitos)
+    if (digits.length === 9 && digits.startsWith("9")) return true;
+    if (digits.length === 11 && digits.startsWith("519")) return true;
+    // Teléfono fijo regional (ej. 074XXXXXX o 74XXXXXX)
+    if (digits.length >= 7 && digits.length <= 12) return true;
+    return false;
+  }
+
+  /* ------------------------------------------------------------------------
+     Utilidades de Accesibilidad (Focus Trap + Inert)
+     ------------------------------------------------------------------------ */
+  function setBackgroundInert(isInert, excludeHeader = false) {
+    const targets = [qs("#main-content"), qs("#site-footer")];
+    if (!excludeHeader) targets.push(qs("#site-header"));
+    targets.forEach((el) => {
+      if (!el) return;
+      if ("inert" in el) {
+        el.inert = isInert;
+      } else if (isInert) {
+        el.setAttribute("aria-hidden", "true");
+      } else {
+        el.removeAttribute("aria-hidden");
+      }
+    });
+  }
+
+  function handleFocusTrap(e, containerEl) {
+    if (e.key !== "Tab") return;
+    const focusables = qsa(
+      'a[href], button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      containerEl
+    ).filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -135,25 +187,34 @@
     qsa("[data-location='googleMapsUrl']").forEach((el) => {
       el.setAttribute("href", DATA.location.googleMapsUrl);
     });
-    qsa("[data-location='googleMapsEmbedUrl']").forEach((el) => {
-      if (DATA.location.googleMapsEmbedUrl) {
-        el.setAttribute("src", DATA.location.googleMapsEmbedUrl);
-      }
-    });
     qsa("[data-location='wazeUrl']").forEach((el) => {
       el.setAttribute("href", DATA.location.wazeUrl);
     });
   }
 
   /* ------------------------------------------------------------------------
-     Estado Abierto / Cerrado y Horarios
+     Estado Abierto / Cerrado, Feriados y Horarios
      ------------------------------------------------------------------------ */
+  function getScheduleForDate(isoDate) {
+    const special = Array.isArray(DATA.specialDates)
+      ? DATA.specialDates.find((item) => item.date === isoDate)
+      : null;
+    if (special) return { ...special, isSpecial: true };
+
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dayIdx = new Date(y, m - 1, d).getDay();
+    const regular = DATA.schedule.find((item) => item.dayIndex === dayIdx);
+    return regular ? { ...regular, isSpecial: false } : null;
+  }
+
   function findNextOpenDay(fromDayIdx) {
     for (let offset = 1; offset <= 7; offset += 1) {
       const idx = (fromDayIdx + offset) % 7;
       const item = DATA.schedule.find((s) => s.dayIndex === idx);
       if (item && !item.closed) {
-        return offset === 1 ? `mañana ${item.open}` : `${item.day} ${item.open}`;
+        return offset === 1
+          ? `mañana ${formatTime12h(item.open)}`
+          : `${item.day} ${formatTime12h(item.open)}`;
       }
     }
     return "";
@@ -161,10 +222,11 @@
 
   function updateScheduleStatus() {
     const now = new Date();
+    const todayIso = getTodayISO();
     const todayIdx = now.getDay();
     const currentMins = now.getHours() * 60 + now.getMinutes();
 
-    const todaySchedule = DATA.schedule.find((item) => item.dayIndex === todayIdx);
+    const todaySchedule = getScheduleForDate(todayIso);
     const statusPill = qs("#header-status-pill");
     const statusText = qs("#header-status-text");
     const heroHours = qs("#hero-today-hours");
@@ -176,8 +238,8 @@
           : `${todaySchedule.label} (Lunes a Domingo)`;
       }
 
-      const openMins = timeToMinutes(todaySchedule.open);
-      let closeMins = timeToMinutes(todaySchedule.close);
+      const openMins = timeToMinutes(todaySchedule.open || "09:00");
+      let closeMins = timeToMinutes(todaySchedule.close || "19:00");
       if (closeMins <= openMins) closeMins += 24 * 60;
 
       const isOpen =
@@ -185,15 +247,15 @@
 
       if (isOpen) {
         statusPill.classList.remove("is-closed");
-        statusText.textContent = `Abierto ahora · Hasta ${todaySchedule.close}`;
+        statusText.textContent = `Abierto ahora · Hasta ${formatTime12h(todaySchedule.close)}`;
       } else {
         statusPill.classList.add("is-closed");
         if (!todaySchedule.closed && currentMins < openMins) {
-          statusText.textContent = `Cerrado ahora · Abre hoy ${todaySchedule.open}`;
+          statusText.textContent = `Cerrado · Abre ${formatTime12h(todaySchedule.open)}`;
         } else {
           const nextOpen = findNextOpenDay(todayIdx);
           statusText.textContent = nextOpen
-            ? `Cerrado ahora · Abre ${nextOpen}`
+            ? `Cerrado · Abre ${nextOpen}`
             : "Cerrado temporalmente";
         }
       }
@@ -226,7 +288,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Navegación Sticky, Drawer Móvil y Scroll Spy
+     Navegación Sticky, Drawer Móvil (Focus Trap) y Scroll Spy
      ------------------------------------------------------------------------ */
   function initNavigation() {
     const header = qs("#site-header");
@@ -248,6 +310,7 @@
       drawer.setAttribute("aria-hidden", "true");
       toggleBtn.setAttribute("aria-expanded", "false");
       document.body.classList.remove("no-scroll");
+      setBackgroundInert(false, true);
       if (restoreFocus) toggleBtn.focus();
     }
 
@@ -256,6 +319,7 @@
       drawer.setAttribute("aria-hidden", String(!isOpen));
       toggleBtn.setAttribute("aria-expanded", String(isOpen));
       document.body.classList.toggle("no-scroll", isOpen);
+      setBackgroundInert(isOpen, true);
       if (isOpen && mobileLinks.length) {
         mobileLinks[0].focus();
       }
@@ -273,8 +337,11 @@
     }
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && drawer.classList.contains("is-open")) {
+      if (!drawer.classList.contains("is-open")) return;
+      if (e.key === "Escape") {
         closeDrawer(true);
+      } else {
+        handleFocusTrap(e, drawer);
       }
     });
 
@@ -301,25 +368,73 @@
   }
 
   /* ------------------------------------------------------------------------
-     La Carta / Menú Interactivo
+     La Carta / Menú Interactivo (Conteo, Limpiar, Agrupación e Impresión)
      ------------------------------------------------------------------------ */
+  function saveMenuState() {
+    try {
+      sessionStorage.setItem(
+        MENU_STATE_KEY,
+        JSON.stringify({
+          activeCategory: state.activeCategory,
+          activeFilter: state.activeFilter,
+          searchQuery: state.searchQuery,
+        })
+      );
+    } catch {
+      // Ignora si sessionStorage está restringido
+    }
+  }
+
+  function restoreMenuState() {
+    try {
+      const raw = sessionStorage.getItem(MENU_STATE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved && typeof saved.activeCategory === "string") {
+        state.activeCategory = saved.activeCategory;
+      }
+      if (saved && typeof saved.activeFilter === "string") {
+        state.activeFilter = saved.activeFilter;
+      }
+      if (saved && typeof saved.searchQuery === "string") {
+        state.searchQuery = saved.searchQuery;
+      }
+    } catch {
+      // Ignora
+    }
+  }
+
   function initMenu() {
+    restoreMenuState();
+
     const tabsContainer = qs("#menu-tabs");
     const filterButtons = qsa("#diet-filters .chip-btn");
     const searchInput = qs("#menu-search");
+    const clearSearchBtn = qs("#clear-menu-search");
+    const resetFiltersBtn = qs("#reset-menu-filters");
     const printBtn = qs("#print-menu-btn");
 
     const categories = [{ id: "all", label: "Toda la Carta" }, ...DATA.menuCategories];
     tabsContainer.innerHTML = "";
 
-    function selectCategory(categoryId) {
-      state.activeCategory = categoryId;
+    function syncControlStates() {
       qsa(".tab-btn", tabsContainer).forEach((b) => {
-        const active = b.dataset.category === categoryId;
+        const active = b.dataset.category === state.activeCategory;
         b.classList.toggle("is-active", active);
         b.setAttribute("aria-selected", String(active));
         b.tabIndex = active ? 0 : -1;
       });
+      filterButtons.forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.filter === state.activeFilter);
+      });
+      searchInput.value = state.searchQuery;
+      clearSearchBtn.hidden = !state.searchQuery;
+    }
+
+    function selectCategory(categoryId) {
+      state.activeCategory = categoryId;
+      syncControlStates();
+      saveMenuState();
       renderMenuGrid();
     }
 
@@ -358,32 +473,172 @@
     filterButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeFilter = btn.dataset.filter;
-        filterButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
+        syncControlStates();
+        saveMenuState();
         renderMenuGrid();
       });
     });
 
     searchInput.addEventListener("input", (e) => {
       state.searchQuery = e.target.value.trim().toLowerCase();
+      clearSearchBtn.hidden = !state.searchQuery;
+      saveMenuState();
+      renderMenuGrid();
+    });
+
+    clearSearchBtn.addEventListener("click", () => {
+      state.searchQuery = "";
+      syncControlStates();
+      saveMenuState();
+      renderMenuGrid();
+      searchInput.focus();
+    });
+
+    resetFiltersBtn.addEventListener("click", () => {
+      state.activeCategory = "all";
+      state.activeFilter = "all";
+      state.searchQuery = "";
+      syncControlStates();
+      saveMenuState();
       renderMenuGrid();
     });
 
     printBtn.addEventListener("click", () => {
+      state.activeCategory = "all";
       state.activeFilter = "all";
       state.searchQuery = "";
-      searchInput.value = "";
-      filterButtons.forEach((b) =>
-        b.classList.toggle("is-active", b.dataset.filter === "all")
-      );
-      selectCategory("all");
+      syncControlStates();
+      renderMenuGrid();
       window.print();
     });
 
+    syncControlStates();
     renderMenuGrid();
+  }
+
+  function createDishCard(item) {
+    const tagLabels = {
+      chef: { text: "Recomendado", cls: "tag--chef" },
+      compartir: { text: "Para Compartir", cls: "tag--share" },
+    };
+
+    const card = document.createElement("article");
+    card.className = "dish-card";
+
+    if (item.image) {
+      const picture = document.createElement("picture");
+      if (item.imageAvif) {
+        const srcAvif = document.createElement("source");
+        srcAvif.srcset = item.imageAvif;
+        srcAvif.type = "image/avif";
+        picture.appendChild(srcAvif);
+      }
+      if (item.imageWebp) {
+        const srcWebp = document.createElement("source");
+        srcWebp.srcset = item.imageWebp;
+        srcWebp.type = "image/webp";
+        picture.appendChild(srcWebp);
+      }
+      const img = document.createElement("img");
+      img.src = item.image;
+      img.alt = item.name;
+      img.width = 100;
+      img.height = 100;
+      img.className = "dish-thumb";
+      img.loading = "lazy";
+      img.decoding = "async";
+      picture.appendChild(img);
+      card.appendChild(picture);
+    }
+
+    const body = document.createElement("div");
+    body.className = "dish-body";
+
+    const top = document.createElement("div");
+    top.className = "dish-top";
+
+    const title = document.createElement("h3");
+    title.className = "dish-name";
+    title.textContent = item.name;
+    top.appendChild(title);
+
+    const hasSinglePrice = Array.isArray(item.prices) && item.prices.length === 1;
+    if (hasSinglePrice) {
+      const priceEl = document.createElement("span");
+      priceEl.className = "dish-price";
+      priceEl.textContent = formatPrice(item.prices[0].amount);
+      top.appendChild(priceEl);
+    } else if (item.priceText) {
+      const priceEl = document.createElement("span");
+      priceEl.className = "dish-price";
+      priceEl.textContent = item.priceText;
+      top.appendChild(priceEl);
+    }
+
+    body.appendChild(top);
+
+    if (Array.isArray(item.prices) && item.prices.length > 1) {
+      const pricesWrap = document.createElement("div");
+      pricesWrap.className = "dish-prices";
+      item.prices.forEach((p) => {
+        const pill = document.createElement("span");
+        pill.className = "price-pill";
+        const lbl = document.createElement("span");
+        lbl.textContent = `${p.label}:`;
+        pill.append(lbl, document.createTextNode(` ${formatPrice(p.amount)}`));
+        pricesWrap.appendChild(pill);
+      });
+      body.appendChild(pricesWrap);
+    }
+
+    const desc = document.createElement("p");
+    desc.className = "dish-desc";
+    desc.textContent = item.description;
+    body.appendChild(desc);
+
+    const meta = document.createElement("div");
+    meta.className = "dish-meta";
+
+    const tagsWrap = document.createElement("div");
+    tagsWrap.className = "dish-tags";
+    item.tags.forEach((t) => {
+      const info = tagLabels[t];
+      if (!info) return;
+      const badge = document.createElement("span");
+      badge.className = `tag ${info.cls}`;
+      badge.textContent = info.text;
+      tagsWrap.appendChild(badge);
+    });
+
+    if (item.barInquiry) {
+      const barLink = document.createElement("a");
+      barLink.href = buildWhatsAppUrl(
+        `Hola Punto Criollo, quisiera consultar disponibilidad y precios de ${item.name}.`
+      );
+      barLink.target = "_blank";
+      barLink.rel = "noopener noreferrer";
+      barLink.className = "dish-bar-link";
+      barLink.textContent = "Consultar en WhatsApp ↗";
+      tagsWrap.appendChild(barLink);
+    }
+
+    const allergens = document.createElement("span");
+    allergens.className = "dish-allergens";
+    allergens.textContent =
+      item.allergens && item.allergens !== "Libre de alérgenos mayores"
+        ? `Nota: ${item.allergens}`
+        : "Sin alérgenos mayores añadidos";
+
+    meta.append(tagsWrap, allergens);
+    body.appendChild(meta);
+    card.appendChild(body);
+    return card;
   }
 
   function renderMenuGrid() {
     const grid = qs("#menu-grid");
+    const countEl = qs("#menu-results-count");
+    const resetBtn = qs("#reset-menu-filters");
     grid.innerHTML = "";
 
     const filtered = DATA.menuItems.filter((item) => {
@@ -398,6 +653,20 @@
       return matchCat && matchFilter && matchQuery;
     });
 
+    const catObj = DATA.menuCategories.find((c) => c.id === state.activeCategory);
+    const catName = catObj ? catObj.label : "Toda la Carta";
+    const isFiltered =
+      state.activeCategory !== "all" || state.activeFilter !== "all" || Boolean(state.searchQuery);
+
+    if (countEl) {
+      countEl.textContent = `Mostrando ${filtered.length} ${
+        filtered.length === 1 ? "opción" : "opciones"
+      } en ${catName}`;
+    }
+    if (resetBtn) {
+      resetBtn.classList.toggle("is-hidden", !isFiltered);
+    }
+
     if (!filtered.length) {
       const empty = document.createElement("div");
       empty.className = "menu-empty";
@@ -407,112 +676,108 @@
       return;
     }
 
-    const tagLabels = {
-      chef: { text: "Recomendado", cls: "tag--chef" },
-      compartir: { text: "Para Compartir", cls: "tag--share" },
-    };
-
-    filtered.forEach((item) => {
-      const card = document.createElement("article");
-      card.className = "dish-card";
-
-      if (item.image) {
-        const picture = document.createElement("picture");
-        if (item.imageWebp) {
-          const source = document.createElement("source");
-          source.srcset = item.imageWebp;
-          source.type = "image/webp";
-          picture.appendChild(source);
-        }
-        const img = document.createElement("img");
-        img.src = item.image;
-        img.alt = item.name;
-        img.width = 108;
-        img.height = 108;
-        img.className = "dish-thumb";
-        img.loading = "lazy";
-        img.decoding = "async";
-        picture.appendChild(img);
-        card.appendChild(picture);
-      }
-
-      const body = document.createElement("div");
-      body.className = "dish-body";
-
-      const top = document.createElement("div");
-      top.className = "dish-top";
-
-      const title = document.createElement("h3");
-      title.className = "dish-name";
-      title.textContent = item.name;
-
-      top.appendChild(title);
-
-      const hasSinglePrice = Array.isArray(item.prices) && item.prices.length === 1;
-      if (hasSinglePrice) {
-        const priceEl = document.createElement("span");
-        priceEl.className = "dish-price";
-        priceEl.textContent = formatPrice(item.prices[0].amount);
-        top.appendChild(priceEl);
-      } else if (item.priceText) {
-        const priceEl = document.createElement("span");
-        priceEl.className = "dish-price";
-        priceEl.textContent = item.priceText;
-        top.appendChild(priceEl);
-      }
-
-      body.appendChild(top);
-
-      if (Array.isArray(item.prices) && item.prices.length > 1) {
-        const pricesWrap = document.createElement("div");
-        pricesWrap.className = "dish-prices";
-        item.prices.forEach((p) => {
-          const pill = document.createElement("span");
-          pill.className = "price-pill";
-          const lbl = document.createElement("span");
-          lbl.textContent = `${p.label}:`;
-          pill.append(lbl, document.createTextNode(` ${formatPrice(p.amount)}`));
-          pricesWrap.appendChild(pill);
-        });
-        body.appendChild(pricesWrap);
-      }
-
-      const desc = document.createElement("p");
-      desc.className = "dish-desc";
-      desc.textContent = item.description;
-      body.appendChild(desc);
-
-      const meta = document.createElement("div");
-      meta.className = "dish-meta";
-
-      const tagsWrap = document.createElement("div");
-      tagsWrap.className = "dish-tags";
-      item.tags.forEach((t) => {
-        const info = tagLabels[t];
-        if (!info) return;
-        const badge = document.createElement("span");
-        badge.className = `tag ${info.cls}`;
-        badge.textContent = info.text;
-        tagsWrap.appendChild(badge);
+    if (state.activeCategory === "all" && !state.searchQuery && state.activeFilter === "all") {
+      DATA.menuCategories.forEach((cat) => {
+        const groupItems = filtered.filter((item) => item.category === cat.id);
+        if (!groupItems.length) return;
+        const heading = document.createElement("h3");
+        heading.className = "menu-category-heading";
+        heading.textContent = cat.label;
+        grid.appendChild(heading);
+        groupItems.forEach((item) => grid.appendChild(createDishCard(item)));
       });
-
-      const allergens = document.createElement("span");
-      allergens.className = "dish-allergens";
-      allergens.textContent =
-        item.allergens && item.allergens !== "Libre de alérgenos mayores"
-          ? `Nota: ${item.allergens}`
-          : "Sin alérgenos mayores añadidos";
-
-      meta.append(tagsWrap, allergens);
-      body.appendChild(meta);
-      card.appendChild(body);
-      grid.appendChild(card);
-    });
+    } else {
+      filtered.forEach((item) => grid.appendChild(createDishCard(item)));
+    }
   }
 
   /* ------------------------------------------------------------------------
-     Espacios, Galería (Lightbox accesible) y Opiniones
+     Espacios, Galería (Lightbox con Focus Trap) y Opiniones Reales
      ------------------------------------------------------------------------ */
+  function renderReviewsList(reviewsData, ratingVal, reviewCountVal) {
+    const reviewsGrid = qs("#reviews-grid");
+    const summaryPill = qs("#reviews-summary-pill");
+    const heroRating = qs("#hero-rating-val");
+    const heroCount = qs("#hero-review-count");
+
+    if (ratingVal && reviewCountVal) {
+      if (summaryPill) {
+        summaryPill.innerHTML = "";
+        const stars = document.createElement("span");
+        stars.className = "stars";
+        stars.setAttribute("aria-hidden", "true");
+        stars.textContent = "★★★★☆";
+        const label = document.createElement("span");
+        label.textContent = `${ratingVal} / 5 en Google Maps · ${reviewCountVal} opiniones reales`;
+        summaryPill.append(stars, label);
+      }
+      if (heroRating) heroRating.textContent = `${ratingVal} / 5 en Google Maps`;
+      if (heroCount) heroCount.textContent = `${reviewCountVal} opiniones reales`;
+    }
+
+    if (!reviewsGrid) return;
+    reviewsGrid.innerHTML = "";
+
+    if (Array.isArray(reviewsData) && reviewsData.length > 0) {
+      reviewsGrid.classList.add("reviews-grid");
+      reviewsData.forEach((rev) => {
+        const card = document.createElement("article");
+        card.className = "review-card";
+
+        const top = document.createElement("div");
+        const stars = document.createElement("div");
+        stars.className = "stars";
+        stars.setAttribute("aria-label", `${rev.rating} de 5 estrellas`);
+        const starsVisual = document.createElement("span");
+        starsVisual.setAttribute("aria-hidden", "true");
+        starsVisual.textContent = "★".repeat(rev.rating) + "☆".repeat(Math.max(0, 5 - rev.rating));
+        stars.appendChild(starsVisual);
+
+        const text = document.createElement("p");
+        text.className = "review-text";
+        text.textContent = `“${rev.text}”`;
+        top.append(stars, text);
+
+        const authorRow = document.createElement("div");
+        authorRow.className = "review-author";
+        const left = document.createElement("div");
+        const strong = document.createElement("strong");
+        strong.textContent = rev.author;
+        const role = document.createElement("span");
+        role.textContent = rev.role;
+        left.append(strong, role);
+
+        const date = document.createElement("span");
+        date.className = "review-date";
+        date.textContent = rev.date;
+
+        authorRow.append(left, date);
+        card.append(top, authorRow);
+        reviewsGrid.appendChild(card);
+      });
+    } else {
+      reviewsGrid.classList.remove("reviews-grid");
+      const box = document.createElement("div");
+      box.className = "reviews-empty-card";
+      const h3 = document.createElement("h3");
+      h3.textContent = "Consulta nuestras opiniones reales en Google Maps";
+      const p = document.createElement("p");
+      p.textContent =
+        "Lee las reseñas, puntuaciones y fotos reales directamente en nuestra ficha oficial de Google Maps.";
+      const actions = document.createElement("div");
+      actions.className = "reviews-cta";
+      const link = document.createElement("a");
+      link.href = DATA.location.googleMapsUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.className = "btn btn--primary btn--sm";
+      link.textContent = "Ver reseñas reales en Google Maps ↗";
+      actions.appendChild(link);
+      box.append(h3, p, actions);
+      reviewsGrid.appendChild(box);
+    }
+  }
+
   function initSpacesReviewsAndGallery() {
     const spacesGrid = qs("#spaces-grid");
     if (spacesGrid) {
@@ -529,69 +794,27 @@
       });
     }
 
-    const reviewsGrid = qs("#reviews-grid");
-    if (reviewsGrid) {
-      reviewsGrid.innerHTML = "";
-      if (Array.isArray(DATA.reviews) && DATA.reviews.length > 0) {
-        DATA.reviews.forEach((rev) => {
-          const card = document.createElement("article");
-          card.className = "review-card";
+    renderReviewsList(DATA.reviews, DATA.brand.rating, DATA.brand.reviewCount);
 
-          const top = document.createElement("div");
-          const stars = document.createElement("div");
-          stars.className = "stars";
-          stars.setAttribute("aria-label", `${rev.rating} de 5 estrellas`);
-          const starsVisual = document.createElement("span");
-          starsVisual.setAttribute("aria-hidden", "true");
-          starsVisual.textContent = "★".repeat(rev.rating);
-          stars.appendChild(starsVisual);
-
-          const text = document.createElement("p");
-          text.className = "review-text";
-          text.textContent = `“${rev.text}”`;
-          top.append(stars, text);
-
-          const authorRow = document.createElement("div");
-          authorRow.className = "review-author";
-          const left = document.createElement("div");
-          const strong = document.createElement("strong");
-          strong.textContent = rev.author;
-          const role = document.createElement("span");
-          role.textContent = rev.role;
-          left.append(strong, role);
-
-          const date = document.createElement("span");
-          date.className = "review-date";
-          date.textContent = rev.date;
-
-          authorRow.append(left, date);
-          card.append(top, authorRow);
-          reviewsGrid.appendChild(card);
+    // Sincronización en vivo opcional si se configura Cloudflare Worker en DATA.integrations.reviewsApiUrl
+    if (DATA.integrations && DATA.integrations.reviewsApiUrl) {
+      fetch(DATA.integrations.reviewsApiUrl)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((live) => {
+          if (live && Array.isArray(live.reviews) && live.reviews.length) {
+            renderReviewsList(
+              live.reviews,
+              live.rating || DATA.brand.rating,
+              live.reviewCount || DATA.brand.reviewCount
+            );
+          }
+        })
+        .catch(() => {
+          // Mantiene reseñas locales si falla la red
         });
-      } else {
-        reviewsGrid.classList.remove("reviews-grid");
-        const box = document.createElement("div");
-        box.className = "reviews-empty-card";
-        const h3 = document.createElement("h3");
-        h3.textContent = "Consulta nuestras opiniones reales en Google Maps";
-        const p = document.createElement("p");
-        p.textContent =
-          "Para mostrarte siempre comentarios 100% auténticos y actualizados de nuestros clientes, puedes leer las reseñas, puntuaciones y fotos reales directamente en nuestra ficha oficial de Google Maps.";
-        const actions = document.createElement("div");
-        actions.className = "reviews-cta";
-        const link = document.createElement("a");
-        link.href = DATA.location.googleMapsUrl;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "btn btn--primary btn--sm";
-        link.textContent = "Ver reseñas reales en Google Maps ↗";
-        actions.appendChild(link);
-        box.append(h3, p, actions);
-        reviewsGrid.appendChild(box);
-      }
     }
 
-    // Lightbox accesible con navegación Anterior/Siguiente
+    // Lightbox accesible con focus trap y navegación
     const galleryItems = qsa(".gallery-item");
     const lightbox = qs("#gallery-lightbox");
     const lbImg = qs("#lightbox-img");
@@ -615,6 +838,7 @@
       showGalleryAt(index);
       lightbox.classList.add("is-open");
       document.body.classList.add("no-scroll");
+      setBackgroundInert(true);
       lbClose.focus();
     }
 
@@ -623,6 +847,7 @@
       lightbox.classList.remove("is-open");
       lbImg.removeAttribute("src");
       document.body.classList.remove("no-scroll");
+      setBackgroundInert(false);
       if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === "function") {
         state.lastFocusedElement.focus();
       }
@@ -645,11 +870,12 @@
       if (e.key === "Escape") closeLightbox();
       else if (e.key === "ArrowLeft") showGalleryAt(state.activeGalleryIndex - 1);
       else if (e.key === "ArrowRight") showGalleryAt(state.activeGalleryIndex + 1);
+      else handleFocusTrap(e, lightbox);
     });
   }
 
   /* ------------------------------------------------------------------------
-     Sistema de Reservas Online (WhatsApp Directo)
+     Sistema de Reservas Online (WhatsApp Directo + Pre-orden + Minimización PII)
      ------------------------------------------------------------------------ */
   function loadSavedReservations() {
     try {
@@ -688,25 +914,36 @@
       `• Titular: ${r.name}`,
       `• Teléfono: ${r.phone}`,
       `• Fecha: ${formatDisplayDate(r.date)} (${r.date})`,
-      `• Hora: ${r.time} h`,
+      `• Hora: ${formatTime12h(r.time)} (${r.time} h)`,
       `• Personas: ${r.guests}`,
       `• Ambiente: ${r.zoneLabel}`,
       `• Ocasión: ${r.occasion}`,
     ];
+    if (Array.isArray(r.preorder) && r.preorder.length) {
+      const dishesTxt = r.preorder
+        .map((p) => `${p.qty}x ${p.label} (${formatPrice(p.amount * p.qty)})`)
+        .join(", ");
+      lines.push(`• Pre-orden sugerida: ${dishesTxt}`);
+    }
     if (r.notes) lines.push(`• Notas: ${r.notes}`);
     return lines.join("\n");
   }
 
   function renderSavedReservations() {
     const container = qs("#saved-reservations-list");
+    const clearBtn = qs("#clear-saved-reservations");
     if (!container) return;
     const list = loadSavedReservations();
     container.innerHTML = "";
 
+    if (clearBtn) {
+      clearBtn.classList.toggle("is-hidden", !list.length);
+    }
+
     if (!list.length) {
       const empty = document.createElement("p");
       empty.className = "saved-empty";
-      empty.textContent = "Aún no tienes reservas vigentes guardadas en este dispositivo.";
+      empty.textContent = "Aún no tienes códigos vigentes guardados en este dispositivo.";
       container.appendChild(empty);
       return;
     }
@@ -717,7 +954,7 @@
 
       const info = document.createElement("div");
       const title = document.createElement("strong");
-      title.textContent = `${res.code} · ${res.date} (${res.time} h)`;
+      title.textContent = `${res.code} · ${res.date} (${formatTime12h(res.time)})`;
       const sub = document.createElement("span");
       sub.className = "saved-res-sub";
       sub.textContent = `${res.guests} pers. · ${res.zoneLabel}`;
@@ -738,11 +975,93 @@
     });
   }
 
+  function initPreorderWidget() {
+    const dishSelect = qs("#preorder-dish");
+    const addBtn = qs("#preorder-add-btn");
+    const chipsWrap = qs("#preorder-chips");
+    const totalEl = qs("#preorder-total");
+    if (!dishSelect || !addBtn || !chipsWrap || !totalEl) return;
+
+    dishSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Elige un plato o ronda para pre-ordenar...";
+    dishSelect.appendChild(placeholder);
+
+    const catalogOptions = [];
+    DATA.menuItems.forEach((item) => {
+      if (!Array.isArray(item.prices) || !item.prices.length) return;
+      item.prices.forEach((p) => {
+        const key = `${item.id}::${p.label}`;
+        const label =
+          item.prices.length > 1 ? `${item.name} (${p.label})` : item.name;
+        catalogOptions.push({ key, label, amount: p.amount });
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = `${label} — ${formatPrice(p.amount)}`;
+        dishSelect.appendChild(opt);
+      });
+    });
+
+    function renderPreorder() {
+      chipsWrap.innerHTML = "";
+      if (!state.preorderItems.length) {
+        totalEl.classList.add("is-hidden");
+        totalEl.textContent = "";
+        return;
+      }
+
+      let subtotal = 0;
+      state.preorderItems.forEach((entry) => {
+        subtotal += entry.amount * entry.qty;
+        const chip = document.createElement("span");
+        chip.className = "preorder-chip";
+        chip.appendChild(
+          document.createTextNode(
+            `${entry.qty}× ${entry.label} (${formatPrice(entry.amount * entry.qty)})`
+          )
+        );
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "preorder-chip-remove";
+        rm.setAttribute("aria-label", `Quitar ${entry.label}`);
+        rm.textContent = "×";
+        rm.addEventListener("click", () => {
+          state.preorderItems = state.preorderItems.filter((x) => x.key !== entry.key);
+          renderPreorder();
+        });
+        chip.appendChild(rm);
+        chipsWrap.appendChild(chip);
+      });
+
+      totalEl.textContent = `Subtotal referencial de pre-orden: ${formatPrice(subtotal)}`;
+      totalEl.classList.remove("is-hidden");
+    }
+
+    addBtn.addEventListener("click", () => {
+      const selectedKey = dishSelect.value;
+      if (!selectedKey) return;
+      const found = catalogOptions.find((o) => o.key === selectedKey);
+      if (!found) return;
+      const existing = state.preorderItems.find((x) => x.key === found.key);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.preorderItems.push({ ...found, qty: 1 });
+      }
+      dishSelect.value = "";
+      renderPreorder();
+    });
+
+    return renderPreorder;
+  }
+
   function initReservations() {
     const form = qs("#reservation-form");
     const dateInput = qs("#res-date");
     const timeHidden = qs("#res-time");
     const slotsContainer = qs("#time-slots-container");
+    const specialBanner = qs("#special-date-banner");
     const zoneSelect = qs("#res-zone");
     const errorEl = qs("#res-error");
     const confBox = qs("#reservation-confirmation");
@@ -750,6 +1069,7 @@
     const confSummaryEl = qs("#conf-summary");
     const confWaBtn = qs("#conf-whatsapp-btn");
     const confWaHint = qs("#conf-wa-hint");
+    const clearHistoryBtn = qs("#clear-saved-reservations");
 
     const today = getTodayISO();
     dateInput.min = today;
@@ -763,7 +1083,23 @@
       zoneSelect.appendChild(opt);
     });
 
-    function isSlotDisabled(selectedDate, hhmm) {
+    const renderPreorder = initPreorderWidget();
+
+    if (clearHistoryBtn) {
+      clearHistoryBtn.addEventListener("click", () => {
+        saveReservations([]);
+        renderSavedReservations();
+      });
+    }
+
+    function isSlotDisabled(selectedDate, hhmm, daySchedule) {
+      if (daySchedule && daySchedule.closed) return true;
+      if (daySchedule) {
+        const slotM = timeToMinutes(hhmm);
+        const openM = timeToMinutes(daySchedule.open);
+        const closeM = timeToMinutes(daySchedule.close);
+        if (slotM < openM || slotM >= closeM) return true;
+      }
       if (selectedDate !== getTodayISO()) return false;
       const now = new Date();
       const nowMins = now.getHours() * 60 + now.getMinutes() + 15;
@@ -773,6 +1109,19 @@
     function renderSlots() {
       slotsContainer.innerHTML = "";
       const selectedDate = dateInput.value || today;
+      const daySchedule = getScheduleForDate(selectedDate);
+
+      if (specialBanner) {
+        if (daySchedule && daySchedule.isSpecial) {
+          specialBanner.textContent = daySchedule.closed
+            ? `Aviso: El ${selectedDate} permaneceremos cerrados (${daySchedule.label || "Fecha especial"}).`
+            : `Horario especial para esta fecha: ${daySchedule.label}`;
+          specialBanner.classList.remove("is-hidden");
+        } else {
+          specialBanner.classList.add("is-hidden");
+          specialBanner.textContent = "";
+        }
+      }
 
       const groups = [
         { title: "Mañana", slots: DATA.timeSlots.manana },
@@ -785,7 +1134,7 @@
 
       groups.forEach((group) => {
         group.slots.forEach((slot) => {
-          const disabled = isSlotDisabled(selectedDate, slot.time);
+          const disabled = isSlotDisabled(selectedDate, slot.time, daySchedule);
           if (!disabled && !firstEnabled) firstEnabled = slot.time;
           if (!disabled && state.selectedTime === slot.time) currentStillValid = true;
         });
@@ -806,11 +1155,11 @@
         grid.className = "slot-grid";
 
         group.slots.forEach((slot) => {
-          const disabled = isSlotDisabled(selectedDate, slot.time);
+          const disabled = isSlotDisabled(selectedDate, slot.time, daySchedule);
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = `slot-btn${slot.status === "limited" ? " is-limited" : ""}`;
-          btn.textContent = slot.time;
+          btn.textContent = formatTime12h(slot.time);
           btn.dataset.time = slot.time;
           btn.disabled = disabled;
           btn.setAttribute("role", "radio");
@@ -867,10 +1216,16 @@
       e.preventDefault();
       clearFieldErrors();
 
-      // Honeypot antispam
       if (qs("#res-website").value.trim() !== "") return;
 
+      const nowMs = Date.now();
+      if (nowMs - state.lastReservationSubmitAt < SUBMIT_COOLDOWN_MS) {
+        showError("Espera unos segundos antes de enviar otra reserva.");
+        return;
+      }
+
       const dateVal = dateInput.value;
+      const daySchedule = getScheduleForDate(dateVal);
       const timeVal = timeHidden.value;
       const guestsVal = qs("#res-guests").value;
       const zoneId = zoneSelect.value;
@@ -890,7 +1245,11 @@
         showError("Selecciona una fecha válida desde hoy en adelante.", dateInput);
         return;
       }
-      if (!timeVal || isSlotDisabled(dateVal, timeVal)) {
+      if (daySchedule && daySchedule.closed) {
+        showError("El restaurante permanecerá cerrado en la fecha seleccionada.", dateInput);
+        return;
+      }
+      if (!timeVal || isSlotDisabled(dateVal, timeVal, daySchedule)) {
         showError("No hay turnos disponibles para esa fecha u hora; elige otro horario o fecha.", dateInput);
         return;
       }
@@ -898,8 +1257,8 @@
         showError("Ingresa tu nombre completo para registrar la mesa.", nameInput);
         return;
       }
-      if (getDigitsCount(phoneVal) < 7) {
-        showError("Ingresa un teléfono o WhatsApp válido (mínimo 7 dígitos).", phoneInput);
+      if (!isValidPeruvianPhone(phoneVal)) {
+        showError("Ingresa un celular peruano válido de 9 dígitos (ej. 999 000 000).", phoneInput);
         return;
       }
       if (emailVal && !isValidEmail(emailVal)) {
@@ -911,43 +1270,66 @@
         return;
       }
 
+      state.lastReservationSubmitAt = nowMs;
+
       const existing = loadSavedReservations();
-      const reservation = {
-        code: generateReservationCode(existing),
+      const code = generateReservationCode(existing);
+      const zoneLabel = zoneObj ? zoneObj.name : zoneId;
+
+      const fullReservation = {
+        code,
         date: dateVal,
         time: timeVal,
         guests: guestsVal,
         zoneId,
-        zoneLabel: zoneObj ? zoneObj.name : zoneId,
+        zoneLabel,
         occasion: occasionVal,
         name: nameVal,
         phone: phoneVal,
         email: emailVal,
         notes: notesVal,
+        preorder: state.preorderItems.map((p) => ({ ...p })),
         createdAt: new Date().toISOString(),
       };
 
-      existing.unshift(reservation);
+      // Minimización PII en localStorage: NO guardamos nombre, teléfono, correo ni notas
+      const localMinimalRecord = {
+        code,
+        date: dateVal,
+        time: timeVal,
+        guests: guestsVal,
+        zoneLabel,
+        createdAt: fullReservation.createdAt,
+      };
+      existing.unshift(localMinimalRecord);
       saveReservations(existing);
       renderSavedReservations();
-      state.lastConfirmedReservation = reservation;
+      state.lastConfirmedReservation = fullReservation;
 
-      const waUrl = buildWhatsAppUrl(formatReservationWhatsAppMsg(reservation));
+      const waUrl = buildWhatsAppUrl(formatReservationWhatsAppMsg(fullReservation));
       confWaBtn.setAttribute("href", waUrl);
 
-      confCodeEl.textContent = reservation.code;
+      confCodeEl.textContent = fullReservation.code;
       confSummaryEl.innerHTML = "";
       const summaryLines = [
-        ["Titular", reservation.name],
-        ["Teléfono", reservation.phone],
-        ["Fecha", formatDisplayDate(reservation.date)],
-        ["Hora", `${reservation.time} h`],
-        ["Personas", `${reservation.guests} comensales`],
-        ["Ambiente", reservation.zoneLabel],
-        ["Ocasión", reservation.occasion],
+        ["Titular", fullReservation.name],
+        ["Teléfono", fullReservation.phone],
+        ["Fecha", formatDisplayDate(fullReservation.date)],
+        ["Hora", formatTime12h(fullReservation.time)],
+        ["Personas", `${fullReservation.guests} comensales`],
+        ["Ambiente", fullReservation.zoneLabel],
+        ["Ocasión", fullReservation.occasion],
       ];
-      if (reservation.notes) {
-        summaryLines.push(["Notas", reservation.notes]);
+      if (fullReservation.preorder.length) {
+        summaryLines.push([
+          "Pre-orden",
+          fullReservation.preorder
+            .map((p) => `${p.qty}× ${p.label}`)
+            .join(", "),
+        ]);
+      }
+      if (fullReservation.notes) {
+        summaryLines.push(["Notas", fullReservation.notes]);
       }
 
       summaryLines.forEach(([k, v]) => {
@@ -958,10 +1340,9 @@
         confSummaryEl.appendChild(p);
       });
 
-      form.style.display = "none";
+      form.classList.add("is-hidden");
       confBox.classList.add("is-visible");
 
-      // Envío directo a WhatsApp dentro del mismo evento del usuario
       const opened = openExternalSafe(waUrl);
       confWaHint.textContent = opened
         ? "Abrimos WhatsApp con tu mensaje listo. Solo presiona 'Enviar' en tu chat."
@@ -1010,20 +1391,15 @@
       dateInput.value = freshToday;
       state.selectedTime = "";
       state.lastConfirmedReservation = null;
+      state.preorderItems = [];
+      if (typeof renderPreorder === "function") renderPreorder();
       renderSlots();
-      form.style.display = "block";
+      form.classList.remove("is-hidden");
     });
   }
 
   /* ------------------------------------------------------------------------
-     Mapa de Ubicación (Google Maps embebido en iframe)
-     ------------------------------------------------------------------------ */
-  function initMap() {
-    // El iframe de Google Maps se hidrata desde DATA.location.googleMapsEmbedUrl.
-  }
-
-  /* ------------------------------------------------------------------------
-     FAQ & Formulario de Contacto (WhatsApp + Correo)
+     FAQ & Formulario de Contacto (WhatsApp + Correo + Validación Accesible)
      ------------------------------------------------------------------------ */
   function initFaqAndContact() {
     const faqList = qs("#faq-list");
@@ -1068,6 +1444,11 @@
         e.preventDefault();
         if (qs("#contact-website").value.trim() !== "") return;
 
+        qsa("[aria-invalid='true']", contactForm).forEach((el) => {
+          el.removeAttribute("aria-invalid");
+          el.removeAttribute("aria-describedby");
+        });
+
         const nameEl = qs("#contact-name");
         const contactEl = qs("#contact-email");
         const topicEl = qs("#contact-topic");
@@ -1081,15 +1462,30 @@
 
         feedback.classList.remove("is-error", "is-visible");
 
-        if (name.length < 2 || (!isValidEmail(contact) && getDigitsCount(contact) < 7) || msg.length < 5) {
+        function failContact(message, el) {
           feedback.classList.add("is-visible", "is-error");
-          feedback.textContent =
-            "Completa tu nombre, un teléfono o correo válido y tu mensaje (mínimo 5 caracteres).";
+          feedback.textContent = message;
+          if (el) {
+            el.setAttribute("aria-invalid", "true");
+            el.setAttribute("aria-describedby", "contact-feedback");
+            el.focus();
+          }
+        }
+
+        if (name.length < 2) {
+          failContact("Ingresa tu nombre completo.", nameEl);
+          return;
+        }
+        if (!isValidEmail(contact) && !isValidPeruvianPhone(contact)) {
+          failContact("Ingresa un número celular o correo válido para responderte.", contactEl);
+          return;
+        }
+        if (msg.length < 5) {
+          failContact("Cuéntanos brevemente tu consulta (mínimo 5 caracteres).", msgEl);
           return;
         }
         if (!consentEl.checked) {
-          feedback.classList.add("is-visible", "is-error");
-          feedback.textContent = "Marca la casilla de autorización para enviar tu consulta.";
+          failContact("Marca la casilla de autorización para enviar tu consulta.", consentEl);
           return;
         }
 
@@ -1131,7 +1527,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Modales Legales e Informativos (Privacidad, Alérgenos, Libro de Reclamaciones)
+     Modales Legales e Informativos (Focus Trap + Constancia Descargable)
      ------------------------------------------------------------------------ */
   function initInfoModals() {
     const modal = qs("#info-modal");
@@ -1145,6 +1541,7 @@
       if (!modal.classList.contains("is-open")) return;
       modal.classList.remove("is-open");
       document.body.classList.remove("no-scroll");
+      setBackgroundInert(false);
       if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === "function") {
         state.lastFocusedElement.focus();
       }
@@ -1157,11 +1554,12 @@
       if (type === "privacidad") {
         titleEl.textContent = "Política de Privacidad (Ley N.º 29733)";
         const p1 = document.createElement("p");
-        p1.textContent =
-          "En Punto Criollo — Restaurante Campestre respetamos tus datos personales conforme a la Ley N.º 29733 (Ley de Protección de Datos Personales del Perú).";
+        p1.textContent = `En ${
+          (DATA.legal && DATA.legal.businessName) || DATA.brand.name
+        } respetamos tus datos personales conforme a la Ley N.º 29733 (Ley de Protección de Datos Personales del Perú).`;
         const p2 = document.createElement("p");
         p2.textContent =
-          "La información ingresada en los formularios (nombre, teléfono, correo opcional y comentarios) se utiliza exclusivamente para coordinar tu reserva o consulta directamente por WhatsApp o correo electrónico. No vendemos ni compartimos tus datos con terceros.";
+          "La información ingresada en los formularios (nombre, teléfono, correo opcional y comentarios) se utiliza exclusivamente para coordinar tu reserva o consulta directamente por WhatsApp o correo electrónico. En tu navegador solo conservamos el código, fecha, hora y zona de reserva por 7 días.";
         const p3 = document.createElement("p");
         p3.textContent = `Para ejercer tus derechos ARCO (acceso, rectificación, cancelación u oposición), escríbenos a ${DATA.brand.email} o al WhatsApp ${DATA.brand.phoneDisplay}.`;
         bodyEl.append(p1, p2, p3);
@@ -1176,9 +1574,14 @@
         bodyEl.append(p1, p2);
       } else if (type === "reclamaciones") {
         titleEl.textContent = "Libro de Reclamaciones Virtual";
+        const businessHeader = document.createElement("p");
+        const bizName = (DATA.legal && DATA.legal.businessName) || "Punto Criollo Restaurante Campestre";
+        const rucTxt = DATA.legal && DATA.legal.ruc ? ` · RUC: ${DATA.legal.ruc}` : "";
+        businessHeader.textContent = `${bizName}${rucTxt} · ${DATA.location.addressLine1}`;
+
         const intro = document.createElement("p");
         intro.textContent =
-          "Conforme al Código de Protección y Defensa del Consumidor (INDECOPI), puedes registrar un reclamo o queja sobre nuestro servicio y enviarlo directamente a nuestra administración.";
+          "Conforme al Código de Protección y Defensa del Consumidor (INDECOPI), puedes registrar un reclamo o queja sobre nuestro servicio y descargar tu constancia inmediata.";
 
         const form = document.createElement("form");
         form.className = "form-grid mt-1";
@@ -1187,7 +1590,12 @@
           { id: "lr-name", label: "Nombre completo", type: "text", req: true },
           { id: "lr-dni", label: "DNI / CE", type: "text", req: true },
           { id: "lr-contact", label: "Teléfono o correo", type: "text", req: true },
-          { id: "lr-type", label: "Tipo", type: "select", options: ["Reclamo (sobre el producto o servicio)", "Queja (malestar en la atención)"] },
+          {
+            id: "lr-type",
+            label: "Tipo",
+            type: "select",
+            options: ["Reclamo (sobre el producto o servicio)", "Queja (malestar en la atención)"],
+          },
         ];
 
         fields.forEach((f) => {
@@ -1235,15 +1643,15 @@
         const submitBtn = document.createElement("button");
         submitBtn.type = "submit";
         submitBtn.className = "btn btn--primary btn--full";
-        submitBtn.textContent = "Registrar y Enviar por Correo";
+        submitBtn.textContent = "Generar Constancia y Enviar";
         btnWrap.appendChild(submitBtn);
         form.appendChild(btnWrap);
 
-        const status = document.createElement("p");
+        const status = document.createElement("div");
         status.className = "form-feedback form-field--full";
         form.appendChild(status);
 
-        form.addEventListener("submit", (e) => {
+        form.addEventListener("submit", async (e) => {
           e.preventDefault();
           const name = qs("#lr-name", form).value.trim();
           const dni = qs("#lr-dni", form).value.trim();
@@ -1256,29 +1664,67 @@
             return;
           }
           const code = `LR-${Date.now().toString().slice(-5)}`;
+          const nowIso = new Date().toLocaleString("es-PE");
           const body = [
-            `Hoja de Reclamación Virtual: ${code}`,
-            `Establecimiento: Punto Criollo — Restaurante Campestre (${DATA.location.addressLine1})`,
+            `HOJA DE RECLAMACIÓN VIRTUAL: ${code}`,
+            `Fecha y hora: ${nowIso}`,
+            `Proveedor: ${bizName}${rucTxt}`,
+            `Dirección: ${DATA.location.addressLine1} (${DATA.location.reference})`,
             `Consumidor: ${name} | Doc: ${dni}`,
             `Contacto: ${contact}`,
             `Tipo: ${kind}`,
             `Detalle: ${detail}`,
           ].join("\n");
 
+          if (DATA.legal && DATA.legal.claimsEndpoint) {
+            try {
+              await fetch(DATA.legal.claimsEndpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code, date: nowIso, name, dni, contact, kind, detail }),
+              });
+            } catch {
+              // Continúa con correo + constancia descargable
+            }
+          }
+
           window.location.href = `mailto:${DATA.brand.email}?subject=${encodeURIComponent(
             `Libro de Reclamaciones ${code}`
           )}&body=${encodeURIComponent(body)}`;
 
+          status.innerHTML = "";
           status.classList.remove("is-error");
           status.classList.add("is-visible");
-          status.textContent = `Hoja generada con código ${code}. Se abrió tu cliente de correo para enviarla a ${DATA.brand.email}.`;
+          status.appendChild(
+            document.createTextNode(
+              `Constancia ${code} generada (${nowIso}). Se abrió tu correo para enviarla a ${DATA.brand.email}. `
+            )
+          );
+
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "link-inline";
+          dlBtn.textContent = "Descargar copia (.txt)";
+          dlBtn.addEventListener("click", () => {
+            const blob = new Blob([body], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `constancia-${code}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          });
+          status.appendChild(dlBtn);
         });
 
-        bodyEl.append(intro, form);
+        bodyEl.append(businessHeader, intro, form);
       }
 
       modal.classList.add("is-open");
       document.body.classList.add("no-scroll");
+      setBackgroundInert(true);
       closeBtn.focus();
     }
 
@@ -1291,10 +1737,26 @@
       if (e.target === modal) closeModal();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modal.classList.contains("is-open")) {
-        closeModal();
-      }
+      if (!modal.classList.contains("is-open")) return;
+      if (e.key === "Escape") closeModal();
+      else handleFocusTrap(e, modal);
     });
+  }
+
+  /* ------------------------------------------------------------------------
+     Service Worker (PWA Offline)
+     ------------------------------------------------------------------------ */
+  function registerServiceWorker() {
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "https:" ||
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1")
+    ) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {
+        // Silencioso si el navegador bloquea SW en modo incógnito
+      });
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1310,8 +1772,8 @@
     initMenu();
     initSpacesReviewsAndGallery();
     initReservations();
-    initMap();
     initFaqAndContact();
     initInfoModals();
+    registerServiceWorker();
   });
 })();

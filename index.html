@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self' mailto:;"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self' mailto:;"
   />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#F6911D" />
@@ -39,14 +39,18 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
 
-  <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Preload Hero LCP -->
   <link
-    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet"
+    rel="preload"
+    as="image"
+    type="image/avif"
+    imagesrcset="assets/images/hero-dining-480w.avif 480w, assets/images/hero-dining-800w.avif 800w, assets/images/hero-dining.avif 1344w"
+    imagesizes="100vw"
+    fetchpriority="high"
   />
 
+  <!-- Estilos y fuentes locales autoalojadas -->
+  <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/styles.css" />
 
   <!-- Datos Estructurados Schema.org -->
@@ -55,6 +59,7 @@
       "@context": "https://schema.org",
       "@type": "Restaurant",
       "name": "Punto Criollo — Restaurante Campestre",
+      "url": "https://puntocriollo.pe/",
       "description": "Restaurante campestre de comida criolla norteña, ceviches, pescados y especiales de chancho en Pampa La Victoria, Sector La Cría.",
       "image": "assets/images/og-image.jpg",
       "logo": "assets/images/logo-punto-criollo.png",
@@ -63,6 +68,14 @@
       "servesCuisine": ["Comida Criolla Peruana", "Comida Norteña", "Ceviches y Mariscos", "Restaurante Campestre"],
       "priceRange": "S/ 16 - S/ 100",
       "acceptsReservations": true,
+      "menu": "https://puntocriollo.pe/#carta",
+      "hasMap": "https://maps.app.goo.gl/j6wVV4BLw4PUnVQN6",
+      "aggregateRating": {
+        "@type": "AggregateRating",
+        "ratingValue": "4.1",
+        "reviewCount": 17,
+        "bestRating": "5"
+      },
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "Pampa La Victoria Anx. La Cría Mza. A Lote S/N (Frente al Grifo Petroperú)",
@@ -147,7 +160,7 @@
   </header>
 
   <!-- Mobile Navigation Drawer -->
-  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true" role="dialog" aria-label="Menú móvil">
+  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menú móvil">
     <a href="#historia" class="mobile-nav-link">Nosotros</a>
     <a href="#carta" class="mobile-nav-link">La Carta</a>
     <a href="#experiencia" class="mobile-nav-link">Espacios &amp; Galería</a>
@@ -163,6 +176,11 @@
          ================================================================= -->
     <section class="hero" id="inicio">
       <picture>
+        <source
+          type="image/avif"
+          srcset="assets/images/hero-dining-480w.avif 480w, assets/images/hero-dining-800w.avif 800w, assets/images/hero-dining.avif 1344w"
+          sizes="100vw"
+        />
         <source
           type="image/webp"
           srcset="assets/images/hero-dining-480w.webp 480w, assets/images/hero-dining-800w.webp 800w, assets/images/hero-dining.webp 1344w"
@@ -242,10 +260,10 @@
 
             <div class="hero-rating">
               <div>
-                <span class="stars" aria-hidden="true">★★★★★</span>
-                <strong>Tradición de La Cría</strong>
+                <span class="stars" aria-hidden="true">★★★★☆</span>
+                <strong id="hero-rating-val">4.1 / 5 en Google Maps</strong>
               </div>
-              <span>Personal · Doble · Familiar</span>
+              <span id="hero-review-count">17 opiniones reales</span>
             </div>
           </aside>
         </div>
@@ -260,6 +278,11 @@
         <div class="about-grid">
           <div class="about-media">
             <picture>
+              <source
+                type="image/avif"
+                srcset="assets/images/dish-steak-480w.avif 480w, assets/images/dish-steak-800w.avif 800w, assets/images/dish-steak.avif 1152w"
+                sizes="(max-width: 1080px) 100vw, 50vw"
+              />
               <source
                 type="image/webp"
                 srcset="assets/images/dish-steak-480w.webp 480w, assets/images/dish-steak-800w.webp 800w, assets/images/dish-steak.webp 1152w"
@@ -327,7 +350,7 @@
           </div>
           <div class="stat-item">
             <strong>Barra abierta</strong>
-            <span>Chicha de jora, frozen y barra</span>
+            <span>Cervezas, chilcanos y bebidas</span>
           </div>
         </div>
       </div>
@@ -339,11 +362,14 @@
     <section class="section section--sand" id="carta">
       <div class="container">
         <div class="print-only-header">
-          <div>
-            <strong>Punto Criollo — Restaurante Campestre</strong><br />
-            <small>Pampa La Victoria Anx. La Cría Mza. A Lote S/N (Frente al Grifo Petroperú) · Tel/WhatsApp: 992 522 576</small>
+          <div class="brand">
+            <img src="assets/images/logo-punto-criollo.png" alt="Punto Criollo" width="513" height="358" class="print-logo" />
+            <div>
+              <strong>Punto Criollo — Restaurante Campestre</strong><br />
+              <small>Pampa La Victoria Anx. La Cría Mza. A Lote S/N (Frente al Grifo Petroperú) · Tel/WhatsApp: 992 522 576</small>
+            </div>
           </div>
-          <div><small>Horario: Todos los días 09:00 – 19:00</small></div>
+          <div><small>Horario: Todos los días 9:00 a. m. – 7:00 p. m.</small></div>
         </div>
 
         <div class="section-header section-header--center">
@@ -377,6 +403,7 @@
                 placeholder="Buscar plato, ceviche o bebida..."
                 autocomplete="off"
               />
+              <button type="button" class="search-clear" id="clear-menu-search" aria-label="Limpiar búsqueda" hidden>&times;</button>
             </div>
 
             <button type="button" class="btn btn--outline btn--sm" id="print-menu-btn">
@@ -394,8 +421,8 @@
           <div>
             <strong>Carta de Barra Abierta</strong>
             <p>
-              Además de nuestras bebidas, nuestra barra permanece abierta con cervezas heladas y opciones del día.
-              Consulta directamente en barra o por WhatsApp.
+              Cervezas bien heladas, chilcanos, cócteles clásicos y macerados de temporada disponibles en barra.
+              Consulta disponibilidad y promociones del día por WhatsApp.
             </p>
           </div>
           <a
@@ -405,8 +432,13 @@
             class="btn btn--outline btn--sm"
             data-whatsapp-link="barra"
           >
-            Consultar Barra
+            Consultar Barra<span class="sr-only"> (se abre en una pestaña nueva)</span>
           </a>
+        </div>
+
+        <div class="menu-results-bar" id="menu-results-bar">
+          <span id="menu-results-count" aria-live="polite"></span>
+          <button type="button" class="link-inline is-hidden" id="reset-menu-filters">Limpiar filtros</button>
         </div>
 
         <div class="menu-grid" id="menu-grid" role="tabpanel" aria-live="polite"></div>
@@ -444,6 +476,7 @@
             data-caption="Salón Campestre — Ambiente acogedor para familias y grupos"
           >
             <picture>
+              <source type="image/avif" srcset="assets/images/hero-dining-480w.avif 480w, assets/images/hero-dining-800w.avif 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <source type="image/webp" srcset="assets/images/hero-dining-480w.webp 480w, assets/images/hero-dining-800w.webp 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <img src="assets/images/hero-dining.jpg" alt="Salón principal de Punto Criollo" width="1344" height="756" loading="lazy" decoding="async" />
             </picture>
@@ -457,6 +490,7 @@
             data-caption="Platos Criollos & Especiales preparados al momento"
           >
             <picture>
+              <source type="image/avif" srcset="assets/images/dish-steak-480w.avif 480w, assets/images/dish-steak-800w.avif 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <source type="image/webp" srcset="assets/images/dish-steak-480w.webp 480w, assets/images/dish-steak-800w.webp 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <img src="assets/images/dish-steak.jpg" alt="Especialidades criollas de Punto Criollo" width="1152" height="864" loading="lazy" decoding="async" />
             </picture>
@@ -470,6 +504,7 @@
             data-caption="Ceviches de tollo, mixto y especialidades marinas"
           >
             <picture>
+              <source type="image/avif" srcset="assets/images/dish-ceviche-480w.avif 480w, assets/images/dish-ceviche-800w.avif 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <source type="image/webp" srcset="assets/images/dish-ceviche-480w.webp 480w, assets/images/dish-ceviche-800w.webp 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <img src="assets/images/dish-ceviche.jpg" alt="Ceviches frescos y pescados en Punto Criollo" width="1152" height="864" loading="lazy" decoding="async" />
             </picture>
@@ -483,6 +518,7 @@
             data-caption="Bebidas naturales, frozen y barra abierta todo el día"
           >
             <picture>
+              <source type="image/avif" srcset="assets/images/cocktail-terrace-480w.avif 480w, assets/images/cocktail-terrace-800w.avif 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <source type="image/webp" srcset="assets/images/cocktail-terrace-480w.webp 480w, assets/images/cocktail-terrace-800w.webp 800w" sizes="(max-width: 600px) 100vw, 25vw" />
               <img src="assets/images/cocktail-terrace.jpg" alt="Bebidas heladas y barra en Punto Criollo" width="1152" height="864" loading="lazy" decoding="async" />
             </picture>
@@ -493,24 +529,43 @@
     </section>
 
     <!-- =================================================================
-         OPINIONES Y EXPERIENCIA
+         OPINIONES REALES DE GOOGLE MAPS
          ================================================================= -->
     <section class="section" id="resenas">
       <div class="container">
         <div class="section-header section-header--center">
-          <span class="eyebrow">Experiencia Punto Criollo</span>
-          <h2 class="section-title">El punto de encuentro favorito en La Cría.</h2>
+          <span class="eyebrow">Opiniones en Google Maps</span>
+          <h2 class="section-title">Lo que dicen nuestros visitantes reales.</h2>
           <p class="section-lead">
-            Lo que más destacan quienes nos visitan cada semana con su familia y amigos.
+            Reseñas públicas verificadas directamente en nuestra ficha oficial de Google Maps.
           </p>
         </div>
 
+        <div class="reviews-summary-wrap">
+          <div class="reviews-summary-pill" id="reviews-summary-pill">
+            <span class="stars" aria-hidden="true">★★★★☆</span>
+            <span>4.1 / 5 en Google Maps · 17 opiniones reales</span>
+          </div>
+        </div>
+
         <div class="reviews-grid" id="reviews-grid"></div>
+
+        <div class="reviews-cta">
+          <a
+            href="https://maps.app.goo.gl/j6wVV4BLw4PUnVQN6"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn--outline btn--sm"
+            data-location="googleMapsUrl"
+          >
+            Ver las 17 opiniones en Google Maps ↗<span class="sr-only"> (se abre en una pestaña nueva)</span>
+          </a>
+        </div>
       </div>
     </section>
 
     <!-- =================================================================
-         RESERVAS ONLINE (ENVÍO DIRECTO POR WHATSAPP)
+         RESERVAS ONLINE (ENVÍO DIRECTO POR WHATSAPP + PRE-ORDEN)
          ================================================================= -->
     <section class="section section--sand" id="reservas">
       <div class="container">
@@ -518,8 +573,8 @@
           <span class="eyebrow">Reserva Directa por WhatsApp</span>
           <h2 class="section-title">Asegura tu mesa en Punto Criollo.</h2>
           <p class="section-lead">
-            Completa tus datos y al confirmar te abriremos WhatsApp con el mensaje listo para el
-            <strong>992 522 576</strong>, además de generar tu código de reserva y recordatorio (.ics).
+            Completa tus datos (y si deseas, pre-ordena tus platos) para abrir WhatsApp con el mensaje listo al
+            <strong>992 522 576</strong>, generando tu código de reserva y recordatorio (.ics).
           </p>
         </div>
 
@@ -553,9 +608,10 @@
 
                 <div class="form-field form-field--full">
                   <fieldset class="slot-fieldset">
-                    <legend>Horario disponible (09:00 – 19:00)</legend>
+                    <legend>Horario disponible (9:00 a. m. – 7:00 p. m.)</legend>
                     <input type="hidden" id="res-time" name="time" value="" required />
                     <div class="slot-groups" id="time-slots-container" role="radiogroup" aria-label="Horarios disponibles"></div>
+                    <div class="special-date-banner is-hidden" id="special-date-banner" role="status"></div>
                     <span class="slot-legend"><span class="slot-legend-dot" aria-hidden="true"></span> Horario de mayor concurrencia</span>
                   </fieldset>
                 </div>
@@ -589,7 +645,7 @@
                 </div>
 
                 <div class="form-field">
-                  <label for="res-phone">Teléfono / WhatsApp</label>
+                  <label for="res-phone">Celular / WhatsApp</label>
                   <input
                     type="tel"
                     id="res-phone"
@@ -612,12 +668,24 @@
                 </div>
 
                 <div class="form-field form-field--full">
-                  <label for="res-notes">Platos anticipados, alergias o comentarios (opcional)</label>
+                  <div class="preorder-box">
+                    <label for="preorder-dish" class="preorder-title">Pre-ordenar platos o rondas para agilizar tu atención (opcional)</label>
+                    <div class="preorder-row">
+                      <select id="preorder-dish" aria-label="Seleccionar plato para pre-ordenar"></select>
+                      <button type="button" class="btn btn--outline btn--sm" id="preorder-add-btn">+ Agregar plato</button>
+                    </div>
+                    <div class="preorder-chips" id="preorder-chips" aria-live="polite"></div>
+                    <div class="preorder-total is-hidden" id="preorder-total"></div>
+                  </div>
+                </div>
+
+                <div class="form-field form-field--full">
+                  <label for="res-notes">Alergias o indicaciones adicionales (opcional)</label>
                   <textarea
                     id="res-notes"
                     name="notes"
                     rows="2"
-                    placeholder="Ej. Separar Ronda Criolla, mesa bajo sombra, silla para niño..."
+                    placeholder="Ej. Mesa bajo sombra, silla para niño, sin ají..."
                   ></textarea>
                 </div>
               </div>
@@ -633,7 +701,7 @@
               <p class="form-error" id="res-error" role="alert"></p>
 
               <div class="mt-15">
-                <button type="submit" class="btn btn--primary btn--full">
+                <button type="submit" class="btn btn--primary btn--full" id="res-submit-btn">
                   Confirmar y Enviar por WhatsApp
                 </button>
               </div>
@@ -658,7 +726,7 @@
                   class="btn btn--primary btn--sm"
                   id="conf-whatsapp-btn"
                 >
-                  Enviar ahora por WhatsApp
+                  Enviar ahora por WhatsApp<span class="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
                 <button type="button" class="btn btn--outline btn--sm" id="conf-ics-btn">
                   Añadir al Calendario (.ics)
@@ -677,14 +745,17 @@
               <ul class="sidebar-list">
                 <li>Atención todos los días de <strong>9:00 a. m. a 7:00 p. m.</strong></li>
                 <li>La confirmación final se realiza directamente por <strong>WhatsApp al 992 522 576</strong>.</li>
-                <li>Para grupos grandes o platos especiales por encargo (ej. Cuy Frito o Rondas), avísanos con anticipación.</li>
+                <li>Para grupos grandes o platos especiales (ej. Cuy Frito o Rondas), puedes pre-ordenarlos desde el formulario.</li>
               </ul>
             </div>
 
             <div class="card-panel card-panel--compact">
-              <h3 class="sidebar-title">Tus Reservas en este Dispositivo</h3>
+              <div class="saved-header-row">
+                <h3 class="sidebar-title">Tus Códigos Vigentes</h3>
+                <button type="button" class="btn-clear-history is-hidden" id="clear-saved-reservations">Borrar historial</button>
+              </div>
               <p class="sidebar-note">
-                Guardamos tus últimas reservas vigentes por 7 días para consultar o quitar tu código fácilmente.
+                Solo guardamos código, fecha, hora y zona por 7 días en este navegador (sin guardar tu teléfono ni correo).
               </p>
               <div class="saved-reservations-list" id="saved-reservations-list"></div>
             </div>
@@ -718,6 +789,11 @@
             >
               <picture>
                 <source
+                  type="image/avif"
+                  srcset="assets/images/mapa-ubicacion-480w.avif 480w, assets/images/mapa-ubicacion-800w.avif 800w, assets/images/mapa-ubicacion.avif 1024w"
+                  sizes="(max-width: 1080px) 100vw, 560px"
+                />
+                <source
                   type="image/webp"
                   srcset="assets/images/mapa-ubicacion-480w.webp 480w, assets/images/mapa-ubicacion-800w.webp 800w, assets/images/mapa-ubicacion.webp 1024w"
                   sizes="(max-width: 1080px) 100vw, 560px"
@@ -732,7 +808,7 @@
                   class="map-preview-img"
                 />
               </picture>
-              <span class="map-preview-cta">Ver ruta en Google Maps ↗</span>
+              <span class="map-preview-cta">Ver ruta en Google Maps ↗<span class="sr-only"> (se abre en una pestaña nueva)</span></span>
             </a>
             <div class="map-card-footer">
               <div class="map-card-caption">
@@ -747,7 +823,7 @@
                   class="btn btn--primary btn--sm"
                   data-location="googleMapsUrl"
                 >
-                  Abrir en Google Maps
+                  Abrir en Google Maps<span class="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
                 <a
                   href="https://waze.com/ul?ll=-6.7351974,-79.5401851&navigate=yes"
@@ -756,7 +832,7 @@
                   class="btn btn--outline btn--sm"
                   data-location="wazeUrl"
                 >
-                  Ir con Waze
+                  Ir con Waze<span class="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
               </div>
             </div>
@@ -855,7 +931,7 @@
   <!-- ===================================================================
        FOOTER
        =================================================================== -->
-  <footer class="site-footer">
+  <footer class="site-footer" id="site-footer">
     <div class="container">
       <div class="footer-grid">
         <div>
@@ -896,12 +972,12 @@
             <li><a href="mailto:puntocriollo.restcampestre@gmail.com" data-brand="emailHref">puntocriollo.restcampestre@gmail.com</a></li>
             <li>
               <a href="https://www.instagram.com/puntocriollo.restaurant/" target="_blank" rel="noopener noreferrer">
-                Instagram: @puntocriollo.restaurant
+                Instagram: @puntocriollo.restaurant<span class="sr-only"> (se abre en una pestaña nueva)</span>
               </a>
             </li>
             <li>
               <a href="https://www.facebook.com/restaurantecampestrepuntocriollo" target="_blank" rel="noopener noreferrer">
-                Facebook: Punto Criollo Restaurante Campestre
+                Facebook: Punto Criollo Restaurante Campestre<span class="sr-only"> (se abre en una pestaña nueva)</span>
               </a>
             </li>
           </ul>
@@ -920,7 +996,7 @@
       </div>
 
       <div class="footer-bottom">
-        <span>© <span id="footer-year"></span> Punto Criollo Restaurante Campestre. Todos los derechos reservados.</span>
+        <span>© <span id="footer-year"></span> Punto Criollo Restaurante Campestre S.A.C. Todos los derechos reservados.</span>
         <span>Tomar bebidas alcohólicas en exceso es dañino · Sector La Cría, Lambayeque</span>
       </div>
     </div>
@@ -932,7 +1008,7 @@
     target="_blank"
     rel="noopener noreferrer"
     class="whatsapp-float"
-    aria-label="Escribir por WhatsApp a Punto Criollo"
+    aria-label="Escribir por WhatsApp a Punto Criollo (se abre en una pestaña nueva)"
     title="Consultar por WhatsApp"
   >
     <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -949,7 +1025,7 @@
       target="_blank"
       rel="noopener noreferrer"
       class="btn btn--whatsapp btn--sm"
-      aria-label="WhatsApp"
+      aria-label="WhatsApp (se abre en una pestaña nueva)"
     >
       WhatsApp
     </a>

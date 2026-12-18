@@ -1,0 +1,19 @@
+{
+  "name": "punto-criollo-restaurante",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sitio web oficial de Punto Criollo — Restaurante Campestre",
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "lint:js": "eslint js/*.js sw.js scripts/*.mjs",
+    "lint:css": "stylelint css/styles.css",
+    "lint:html": "html-validate index.html",
+    "check": "npm run validate && node --check js/data.js && node --check js/app.js && node --check sw.js"
+  },
+  "devDependencies": {
+    "eslint": "^9.18.0",
+    "html-validate": "^9.1.0",
+    "stylelint": "^16.12.0",
+    "stylelint-config-standard": "^36.0.1"
+  }
+}
