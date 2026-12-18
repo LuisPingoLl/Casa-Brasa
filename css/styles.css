@@ -1,6 +1,6 @@
 /* ==========================================================================
    Punto Criollo — Restaurante Campestre Stylesheet
-   Paleta "Fuego Criollo & Campo" basada en el logo (#F6911D) con WCAG 2.1 AA/AAA
+   Paleta "Fuego Criollo & Campo" (#F6911D) · Responsivo fluido 320px–1920px+
    ========================================================================== */
 
 :root {
@@ -44,7 +44,7 @@
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
   --container-max: 1180px;
-  --header-height: 82px;
+  --header-height: clamp(68px, 8vw, 82px);
 }
 
 *,
@@ -64,6 +64,7 @@ body {
   background-color: var(--bg-cream);
   color: var(--ink-primary);
   line-height: 1.6;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -141,12 +142,12 @@ textarea {
 .container {
   width: 100%;
   max-width: var(--container-max);
-  padding-inline: 1.5rem;
+  padding-inline: clamp(1rem, 3.2vw, 1.75rem);
   margin-inline: auto;
 }
 
 .section {
-  padding: 4.75rem 0;
+  padding: clamp(3rem, 6vw, 4.75rem) 0;
 }
 
 .section--sand {
@@ -164,7 +165,7 @@ textarea {
   gap: 0.5rem;
   font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--brand-orange-ink);
   margin-bottom: 0.65rem;
@@ -176,7 +177,7 @@ textarea {
 
 .section-header {
   max-width: 720px;
-  margin-bottom: 2.5rem;
+  margin-bottom: clamp(1.75rem, 4vw, 2.5rem);
 }
 
 .section-header--center {
@@ -186,7 +187,7 @@ textarea {
 
 .section-title {
   font-family: var(--font-display);
-  font-size: clamp(1.95rem, 3.4vw, 2.85rem);
+  font-size: clamp(1.72rem, 3.4vw, 2.85rem);
   font-weight: 700;
   line-height: 1.12;
   margin: 0 0 0.85rem;
@@ -194,16 +195,16 @@ textarea {
 }
 
 .section-title--md {
-  font-size: clamp(1.7rem, 2.8vw, 2.15rem);
+  font-size: clamp(1.55rem, 2.8vw, 2.15rem);
 }
 
 .section-title--sm {
-  font-size: 1.85rem;
+  font-size: clamp(1.45rem, 2.5vw, 1.85rem);
   margin-bottom: 0.25rem;
 }
 
 .section-lead {
-  font-size: 1.02rem;
+  font-size: clamp(0.95rem, 1.3vw, 1.04rem);
   color: var(--ink-secondary);
   margin: 0;
 }
@@ -229,13 +230,30 @@ textarea {
   font-size: 0.94rem;
 }
 
+/* Prevención global de desbordes en CSS Grid */
+.hero-grid > *,
+.about-grid > *,
+.pillars-grid > *,
+.stats-strip > *,
+.menu-grid > *,
+.spaces-grid > *,
+.gallery-grid > *,
+.reviews-grid > *,
+.reservation-layout > *,
+.location-grid > *,
+.faq-contact-grid > *,
+.footer-grid > *,
+.form-grid > * {
+  min-width: 0;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  padding: 0.82rem 1.5rem;
+  padding: 0.82rem 1.45rem;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
   font-size: 0.92rem;
@@ -243,6 +261,7 @@ textarea {
   cursor: pointer;
   transition: transform 0.18s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .btn:active {
@@ -284,7 +303,7 @@ textarea {
 }
 
 .btn--sm {
-  padding: 0.56rem 1.05rem;
+  padding: 0.54rem 1rem;
   font-size: 0.84rem;
 }
 
@@ -293,7 +312,7 @@ textarea {
 }
 
 /* ==========================================================================
-   Header & Navigation (Centrado real en 3 columnas)
+   Header & Navigation
    ========================================================================== */
 .site-header {
   position: sticky;
@@ -312,9 +331,9 @@ textarea {
 
 .header-inner {
   height: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
 }
 
@@ -322,17 +341,17 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  justify-self: start;
+  flex-shrink: 0;
 }
 
 .brand-logo {
-  height: 60px;
+  height: clamp(46px, 6vw, 60px);
   width: auto;
   object-fit: contain;
 }
 
 .brand-logo--footer {
-  height: 84px;
+  height: clamp(68px, 8vw, 84px);
   width: auto;
   margin-bottom: 0.9rem;
 }
@@ -341,7 +360,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.5rem;
+  gap: clamp(0.85rem, 1.45vw, 1.5rem);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -383,15 +402,15 @@ textarea {
 .header-actions {
   display: flex;
   align-items: center;
-  justify-self: end;
-  gap: 0.7rem;
+  gap: 0.65rem;
+  flex-shrink: 0;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  padding: 0.36rem 0.8rem;
+  padding: 0.36rem 0.78rem;
   border-radius: var(--radius-pill);
   font-size: 0.76rem;
   font-weight: 700;
@@ -410,6 +429,7 @@ textarea {
   height: 7px;
   border-radius: 50%;
   background-color: currentColor;
+  flex-shrink: 0;
 }
 
 .nav-toggle {
@@ -431,9 +451,9 @@ textarea {
   inset: var(--header-height) 0 0 0;
   background-color: var(--bg-cream);
   z-index: 890;
-  padding: 2rem 1.5rem;
+  padding: 1.5rem 1.25rem 5.5rem;
   flex-direction: column;
-  gap: 1.2rem;
+  gap: 1rem;
   overflow-y: auto;
 }
 
@@ -443,21 +463,21 @@ textarea {
 
 .mobile-drawer a.mobile-nav-link {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: clamp(1.25rem, 4.5vw, 1.55rem);
   font-weight: 700;
   padding: 0.45rem 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 /* ==========================================================================
-   Hero Section (Centrado vertical equilibrado)
+   Hero Section
    ========================================================================== */
 .hero {
   position: relative;
-  min-height: 570px;
+  min-height: clamp(460px, 68vh, 620px);
   display: flex;
   align-items: center;
-  padding: 4.25rem 0;
+  padding: clamp(2.75rem, 6vw, 4.5rem) 0;
   color: var(--ink-light);
   background-color: var(--bg-dark);
   overflow: hidden;
@@ -480,7 +500,7 @@ textarea {
     95deg,
     rgba(27, 22, 18, 0.92) 0%,
     rgba(27, 22, 18, 0.72) 55%,
-    rgba(27, 22, 18, 0.52) 100%
+    rgba(27, 22, 18, 0.54) 100%
   );
 }
 
@@ -492,7 +512,7 @@ textarea {
 .hero-grid {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
-  gap: 3rem;
+  gap: clamp(1.75rem, 4vw, 3rem);
   align-items: center;
 }
 
@@ -500,38 +520,40 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.4rem 0.95rem;
+  padding: 0.42rem 0.9rem;
   border-radius: var(--radius-pill);
   background-color: rgba(27, 22, 18, 0.78);
   border: 1px solid rgba(246, 145, 29, 0.58);
   backdrop-filter: blur(8px);
-  font-size: 0.8rem;
+  font-size: clamp(0.74rem, 1.8vw, 0.8rem);
+  line-height: 1.35;
   font-weight: 600;
   color: #FDE5C4;
-  margin-bottom: 1.1rem;
+  margin-bottom: 1rem;
+  max-width: 100%;
 }
 
 .hero-title {
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4.3vw, 3.55rem);
+  font-size: clamp(1.95rem, 4.3vw, 3.5rem);
   font-weight: 700;
   line-height: 1.07;
-  margin: 0 0 1.05rem;
+  margin: 0 0 1rem;
   letter-spacing: -0.015em;
 }
 
 .hero-subtitle {
-  font-size: clamp(0.98rem, 1.35vw, 1.12rem);
+  font-size: clamp(0.94rem, 1.35vw, 1.1rem);
   color: #EAE0D5;
   max-width: 540px;
-  margin: 0 0 1.75rem;
+  margin: 0 0 1.65rem;
 }
 
 .hero-ctas {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.8rem;
 }
 
 .hero-card {
@@ -540,17 +562,17 @@ textarea {
   border-top: 3px solid var(--brand-orange);
   backdrop-filter: blur(14px);
   border-radius: var(--radius-lg);
-  padding: 1.75rem;
+  padding: clamp(1.2rem, 3vw, 1.75rem);
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1rem;
   box-shadow: var(--shadow-lg);
 }
 
 .hero-card-row {
   display: flex;
   align-items: flex-start;
-  gap: 0.85rem;
+  gap: 0.8rem;
 }
 
 .hero-card-icon {
@@ -573,9 +595,11 @@ textarea {
 }
 
 .hero-card-value {
-  font-size: 0.93rem;
+  display: block;
+  font-size: clamp(0.86rem, 1.5vw, 0.93rem);
   font-weight: 600;
   color: #FFFFFF;
+  overflow-wrap: anywhere;
 }
 
 .hero-rating {
@@ -583,8 +607,8 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding-top: 0.95rem;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.9rem;
   border-top: 1px solid var(--border-dark);
   font-size: 0.84rem;
   color: var(--ink-light-muted);
@@ -601,7 +625,7 @@ textarea {
 .about-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3.5rem;
+  gap: clamp(2rem, 4.5vw, 3.5rem);
   align-items: center;
 }
 
@@ -627,7 +651,7 @@ textarea {
   border: 1px solid var(--border-subtle);
   border-left: 4px solid var(--brand-orange);
   border-radius: var(--radius-md);
-  padding: 0.95rem 1.2rem;
+  padding: 0.95rem 1.15rem;
   box-shadow: var(--shadow-md);
   max-width: 280px;
 }
@@ -647,8 +671,8 @@ textarea {
 .pillars-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
-  margin-top: 3rem;
+  gap: 1.2rem;
+  margin-top: clamp(2rem, 4vw, 3rem);
 }
 
 .pillar-card {
@@ -656,13 +680,13 @@ textarea {
   border: 1px solid var(--border-subtle);
   border-top: 3px solid var(--brand-orange);
   border-radius: var(--radius-md);
-  padding: 1.35rem;
+  padding: 1.3rem;
   box-shadow: var(--shadow-sm);
 }
 
 .pillar-card h3 {
   font-family: var(--font-display);
-  font-size: 1.24rem;
+  font-size: 1.22rem;
   margin: 0 0 0.45rem;
 }
 
@@ -675,9 +699,9 @@ textarea {
 .stats-strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.5rem;
-  margin-top: 2.75rem;
-  padding-top: 2.25rem;
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+  padding-top: 2rem;
   border-top: 1px solid var(--border-subtle);
   text-align: center;
 }
@@ -685,19 +709,19 @@ textarea {
 .stat-item strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: clamp(1.55rem, 2.5vw, 2rem);
   line-height: 1.1;
   color: var(--brand-orange-ink);
   margin-bottom: 0.35rem;
 }
 
 .stat-item span {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   color: var(--ink-secondary);
 }
 
 /* ==========================================================================
-   Menu / La Carta (Controles centrados y tarjetas uniformes)
+   Menu / La Carta
    ========================================================================== */
 .print-only-header {
   display: none;
@@ -707,8 +731,8 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.75rem;
+  gap: 0.95rem;
+  margin-bottom: 1.65rem;
 }
 
 .menu-tabs {
@@ -719,12 +743,12 @@ textarea {
 }
 
 .tab-btn {
-  padding: 0.56rem 1.05rem;
+  padding: 0.54rem 1rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-input);
   background-color: var(--bg-card);
   color: var(--ink-secondary);
-  font-size: 0.87rem;
+  font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -746,7 +770,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.85rem;
+  gap: 0.75rem;
   width: 100%;
 }
 
@@ -777,17 +801,18 @@ textarea {
 
 .search-box {
   position: relative;
-  min-width: 240px;
-  flex: 0 1 290px;
+  width: 100%;
+  max-width: 300px;
+  flex: 1 1 220px;
 }
 
 .search-box input {
   width: 100%;
-  padding: 0.54rem 1rem 0.54rem 2.35rem;
+  padding: 0.56rem 1rem 0.56rem 2.35rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-input);
   background-color: var(--bg-card);
-  font-size: 0.88rem;
+  font-size: 1rem;
   color: var(--ink-primary);
 }
 
@@ -807,12 +832,12 @@ textarea {
   justify-content: space-between;
   gap: 1rem;
   max-width: 920px;
-  margin: 0 auto 1.75rem;
+  margin: 0 auto 1.65rem;
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-left: 4px solid var(--brand-orange);
   border-radius: var(--radius-md);
-  padding: 0.95rem 1.25rem;
+  padding: 0.95rem 1.2rem;
   box-shadow: var(--shadow-sm);
 }
 
@@ -837,9 +862,9 @@ textarea {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.25rem);
   display: flex;
-  gap: 1.05rem;
+  gap: 1rem;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -858,6 +883,7 @@ textarea {
 
 .dish-body {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -866,14 +892,15 @@ textarea {
 
 .dish-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.35rem 0.75rem;
 }
 
 .dish-name {
   font-family: var(--font-display);
-  font-size: 1.24rem;
+  font-size: clamp(1.12rem, 2vw, 1.24rem);
   font-weight: 700;
   margin: 0;
   line-height: 1.2;
@@ -881,7 +908,7 @@ textarea {
 
 .dish-price {
   font-weight: 800;
-  font-size: 1rem;
+  font-size: 0.98rem;
   color: var(--brand-orange-ink);
   white-space: nowrap;
 }
@@ -959,7 +986,7 @@ textarea {
 .menu-empty {
   grid-column: 1 / -1;
   text-align: center;
-  padding: 3rem 1rem;
+  padding: 2.5rem 1rem;
   background-color: var(--bg-card);
   border-radius: var(--radius-md);
   border: 1px dashed var(--border-input);
@@ -972,8 +999,8 @@ textarea {
 .spaces-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.2rem;
-  margin-bottom: 2.5rem;
+  gap: 1.15rem;
+  margin-bottom: 2.25rem;
 }
 
 .space-card {
@@ -981,12 +1008,12 @@ textarea {
   border: 1px solid var(--border-dark);
   border-top: 3px solid var(--brand-orange);
   border-radius: var(--radius-md);
-  padding: 1.4rem;
+  padding: 1.35rem;
 }
 
 .space-card h3 {
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: 1.24rem;
   margin: 0 0 0.45rem;
   color: #FFFFFF;
 }
@@ -1001,26 +1028,26 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.6rem;
-  margin-top: 1.35rem;
+  gap: 0.55rem;
+  margin-top: 1.3rem;
 }
 
 .amenity-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.42rem 0.88rem;
+  padding: 0.42rem 0.85rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-dark);
   background-color: rgba(255, 255, 255, 0.05);
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   color: var(--ink-light-muted);
 }
 
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  gap: 0.95rem;
 }
 
 .gallery-item {
@@ -1048,10 +1075,10 @@ textarea {
 .gallery-caption {
   position: absolute;
   inset: auto 0 0 0;
-  padding: 1.25rem 0.95rem 0.75rem;
+  padding: 1.25rem 0.85rem 0.65rem;
   background: linear-gradient(to top, rgba(27, 22, 18, 0.9), transparent);
   color: #FFFFFF;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-align: left;
 }
@@ -1069,11 +1096,11 @@ textarea {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 1.55rem;
+  padding: 1.5rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.2rem;
+  gap: 1.15rem;
   box-shadow: var(--shadow-sm);
 }
 
@@ -1108,7 +1135,7 @@ textarea {
   justify-content: center;
   align-items: center;
   gap: 0.85rem;
-  margin-top: 2rem;
+  margin-top: 1.65rem;
 }
 
 .reviews-empty-card {
@@ -1116,7 +1143,7 @@ textarea {
   border: 1px solid var(--border-subtle);
   border-top: 3px solid var(--brand-orange);
   border-radius: var(--radius-lg);
-  padding: 2rem;
+  padding: clamp(1.35rem, 4vw, 2rem);
   max-width: 720px;
   margin-inline: auto;
   text-align: center;
@@ -1125,7 +1152,7 @@ textarea {
 
 .reviews-empty-card h3 {
   font-family: var(--font-display);
-  font-size: 1.45rem;
+  font-size: clamp(1.25rem, 2.5vw, 1.45rem);
   margin: 0 0 0.5rem;
 }
 
@@ -1136,12 +1163,12 @@ textarea {
 }
 
 /* ==========================================================================
-   Reservations Section (Grilla uniforme para turnos)
+   Reservations Section
    ========================================================================== */
 .reservation-layout {
   display: grid;
   grid-template-columns: 1.18fr 0.82fr;
-  gap: 2rem;
+  gap: 1.85rem;
   align-items: start;
 }
 
@@ -1149,17 +1176,17 @@ textarea {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 1.9rem;
+  padding: clamp(1.15rem, 3.2vw, 1.9rem);
   box-shadow: var(--shadow-md);
 }
 
 .card-panel--compact {
-  padding: 1.5rem;
+  padding: clamp(1.1rem, 2.8vw, 1.5rem);
 }
 
 .sidebar-title {
   font-family: var(--font-display);
-  font-size: 1.38rem;
+  font-size: 1.35rem;
   margin: 0 0 0.45rem;
 }
 
@@ -1205,6 +1232,7 @@ textarea {
   border: 0;
   padding: 0;
   margin: 0;
+  min-width: 0;
 }
 
 .slot-fieldset legend {
@@ -1214,13 +1242,28 @@ textarea {
 .form-field input,
 .form-field select,
 .form-field textarea {
-  padding: 0.7rem 0.9rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.68rem 0.9rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-input);
   background-color: #FCFBF9;
-  font-size: 0.93rem;
+  font-size: 1rem;
   color: var(--ink-primary);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.form-field input:not([type="checkbox"]),
+.form-field select {
+  min-height: 46px;
+}
+
+.form-field select {
+  height: 46px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .form-field input:focus,
@@ -1249,8 +1292,8 @@ textarea {
 
 .form-consent input[type="checkbox"] {
   margin-top: 0.2rem;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--brand-orange-deep);
   flex-shrink: 0;
 }
@@ -1283,13 +1326,13 @@ textarea {
 
 .slot-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 0.45rem;
 }
 
 .slot-btn {
   position: relative;
-  padding: 0.48rem 0.6rem;
+  padding: 0.48rem 0.5rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-input);
   background-color: #FCFBF9;
@@ -1415,7 +1458,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .reservations-sidebar {
@@ -1443,9 +1486,10 @@ textarea {
   border-radius: var(--radius-sm);
   padding: 0.85rem 1rem;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   font-size: 0.86rem;
 }
 
@@ -1475,7 +1519,7 @@ textarea {
 .location-grid {
   display: grid;
   grid-template-columns: 0.95fr 1.05fr;
-  gap: 2rem;
+  gap: 1.85rem;
   align-items: start;
 }
 
@@ -1490,7 +1534,7 @@ textarea {
 .map-frame-wrap {
   position: relative;
   display: block;
-  height: 290px;
+  height: clamp(220px, 34vw, 295px);
   background-color: #ECE9E1;
   overflow: hidden;
 }
@@ -1516,19 +1560,19 @@ textarea {
 
 .map-preview-cta {
   position: absolute;
-  right: 0.85rem;
-  bottom: 0.85rem;
-  background-color: rgba(27, 22, 18, 0.9);
+  right: 0.75rem;
+  bottom: 0.75rem;
+  background-color: rgba(27, 22, 18, 0.92);
   color: #FFFFFF;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 0.42rem 0.85rem;
+  padding: 0.4rem 0.82rem;
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-sm);
 }
 
 .map-card-footer {
-  padding: 1.1rem 1.35rem;
+  padding: 1.05rem clamp(1rem, 3vw, 1.35rem);
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
@@ -1550,16 +1594,16 @@ textarea {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 1.85rem;
+  padding: clamp(1.2rem, 3.2vw, 1.85rem);
   display: flex;
   flex-direction: column;
-  gap: 1.35rem;
+  gap: 1.3rem;
   box-shadow: var(--shadow-md);
 }
 
 .info-block h3 {
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 1.32rem;
   margin: 0 0 0.5rem;
 }
 
@@ -1605,7 +1649,7 @@ textarea {
 .faq-contact-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2.25rem;
+  gap: 2.2rem;
   align-items: start;
 }
 
@@ -1627,8 +1671,8 @@ textarea {
   text-align: left;
   background: transparent;
   border: 0;
-  padding: 1.05rem 1.25rem;
-  font-size: 0.95rem;
+  padding: 1rem 1.15rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--ink-primary);
   display: flex;
@@ -1639,7 +1683,7 @@ textarea {
 }
 
 .faq-answer {
-  padding: 0 1.25rem 1.1rem;
+  padding: 0 1.15rem 1.05rem;
   font-size: 0.9rem;
   color: var(--ink-secondary);
   display: none;
@@ -1657,6 +1701,7 @@ textarea {
   transition: transform 0.2s ease;
   font-size: 1.2rem;
   color: var(--brand-orange-ink);
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -1665,14 +1710,14 @@ textarea {
 .site-footer {
   background-color: var(--bg-dark);
   color: var(--ink-light);
-  padding: 4rem 0 2.5rem;
+  padding: clamp(3rem, 6vw, 4rem) 0 2.5rem;
 }
 
 .footer-grid {
   display: grid;
   grid-template-columns: 1.35fr 0.85fr 1.15fr 0.95fr;
   gap: 2rem;
-  padding-bottom: 2.5rem;
+  padding-bottom: 2.25rem;
   border-bottom: 1px solid var(--border-dark);
 }
 
@@ -1689,7 +1734,7 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--brand-orange);
-  margin: 0 0 0.95rem;
+  margin: 0 0 0.9rem;
 }
 
 .footer-links {
@@ -1701,6 +1746,7 @@ textarea {
   gap: 0.55rem;
   font-size: 0.89rem;
   color: var(--ink-light-muted);
+  overflow-wrap: anywhere;
 }
 
 .footer-links a:hover,
@@ -1724,7 +1770,7 @@ textarea {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   padding-top: 1.5rem;
   padding-right: 4.75rem;
   font-size: 0.83rem;
@@ -1768,8 +1814,8 @@ textarea {
   background-color: rgba(250, 246, 239, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border-subtle);
-  padding: 0.65rem 0.85rem;
-  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  gap: 0.45rem;
 }
 
 .flex-1 {
@@ -1777,7 +1823,7 @@ textarea {
 }
 
 .flex-13 {
-  flex: 1.3;
+  flex: 1.25;
 }
 
 /* Lightbox Modal */
@@ -1788,7 +1834,7 @@ textarea {
   z-index: 1000;
   background-color: rgba(20, 16, 12, 0.92);
   place-items: center;
-  padding: 1.5rem;
+  padding: 1rem;
 }
 
 .lightbox.is-open {
@@ -1803,7 +1849,7 @@ textarea {
 }
 
 .lightbox-content img {
-  max-height: 76vh;
+  max-height: 70vh;
   margin-inline: auto;
   border-radius: var(--radius-md);
 }
@@ -1811,7 +1857,7 @@ textarea {
 .lightbox-caption {
   color: #FFFFFF;
   margin-top: 0.85rem;
-  font-size: 0.96rem;
+  font-size: 0.94rem;
 }
 
 .lightbox-controls {
@@ -1839,7 +1885,7 @@ textarea {
 
 .lightbox-close {
   position: absolute;
-  top: -2.75rem;
+  top: -2.6rem;
   right: 0;
   background: transparent;
   border: 0;
@@ -1857,7 +1903,7 @@ textarea {
   z-index: 1050;
   background-color: rgba(27, 22, 18, 0.78);
   place-items: center;
-  padding: 1.25rem;
+  padding: 1rem;
 }
 
 .modal.is-open {
@@ -1872,15 +1918,15 @@ textarea {
   width: 100%;
   max-height: 88vh;
   overflow-y: auto;
-  padding: 2rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
   position: relative;
   box-shadow: var(--shadow-lg);
 }
 
 .modal-close {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
+  top: 0.9rem;
+  right: 0.9rem;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -1894,7 +1940,7 @@ textarea {
 
 .modal-dialog h3 {
   font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-size: clamp(1.3rem, 3vw, 1.6rem);
   margin: 0 0 0.75rem;
   padding-right: 2.2rem;
 }
@@ -1906,12 +1952,17 @@ textarea {
 }
 
 /* ==========================================================================
-   Responsive Breakpoints
+   Responsive Breakpoints (Laptop, Tablet, Mobile, Small Phone)
    ========================================================================== */
-@media (max-width: 1080px) {
-  .header-inner {
-    display: flex;
-    justify-content: space-between;
+@media (max-width: 1140px) {
+  .header-actions .status-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .hero {
+    min-height: auto;
   }
 
   .hero-grid,
@@ -1922,9 +1973,17 @@ textarea {
     grid-template-columns: 1fr;
   }
 
+  .hero-subtitle {
+    max-width: 62ch;
+  }
+
   .spaces-grid,
   .gallery-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .pillars-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
 
   .footer-grid {
@@ -1932,9 +1991,8 @@ textarea {
   }
 }
 
-@media (max-width: 860px) {
-  .nav-links,
-  .header-actions .status-pill {
+@media (max-width: 920px) {
+  .nav-links {
     display: none;
   }
 
@@ -1943,27 +2001,49 @@ textarea {
   }
 
   .menu-grid,
-  .reviews-grid,
-  .pillars-grid,
-  .stats-strip {
+  .reviews-grid {
     grid-template-columns: 1fr;
+  }
+
+  .stats-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .footer-bottom {
+    justify-content: center;
+    text-align: center;
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .about-floating-card {
+    position: static;
+    max-width: 100%;
+    margin-top: 0.85rem;
   }
 }
 
 @media (max-width: 600px) {
-  .container {
-    padding-inline: 1rem;
-  }
-
-  .section {
-    padding: 3.4rem 0;
+  .hero-badge {
+    border-radius: var(--radius-md);
   }
 
   .spaces-grid,
-  .gallery-grid,
   .form-grid,
   .footer-grid {
     grid-template-columns: 1fr;
+  }
+
+  .menu-bar-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .menu-bar-banner .btn {
+    width: 100%;
   }
 
   .dish-card {
@@ -1972,11 +2052,11 @@ textarea {
 
   .dish-thumb {
     width: 100%;
-    height: 170px;
+    height: 175px;
   }
 
-  .footer-bottom {
-    padding-right: 0;
+  .location-actions .btn {
+    flex: 1 1 140px;
   }
 
   .site-footer {
@@ -1990,9 +2070,62 @@ textarea {
   .whatsapp-float {
     display: none;
   }
+}
 
-  body {
-    padding-bottom: 0;
+@media (max-width: 440px) {
+  .header-actions .btn--primary {
+    display: none;
+  }
+
+  .hero {
+    padding: 1.75rem 0 2.5rem;
+  }
+
+  .hero-badge {
+    margin-bottom: 0.7rem;
+  }
+
+  .hero-subtitle {
+    margin-bottom: 1.15rem;
+    font-size: 0.92rem;
+  }
+
+  .hero-ctas {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-ctas .btn {
+    width: 100%;
+  }
+
+  .tab-btn {
+    padding: 0.45rem 0.82rem;
+    font-size: 0.8rem;
+  }
+
+  .chip-btn {
+    padding: 0.38rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .gallery-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .confirmation-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .mobile-sticky-bar .btn--sm {
+    padding: 0.5rem 0.55rem;
+    font-size: 0.76rem;
   }
 }
 

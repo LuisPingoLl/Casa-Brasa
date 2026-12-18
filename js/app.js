@@ -265,6 +265,13 @@
       link.addEventListener("click", () => closeDrawer(false));
     });
 
+    if (typeof window.matchMedia === "function") {
+      const desktopMq = window.matchMedia("(min-width: 921px)");
+      desktopMq.addEventListener("change", (e) => {
+        if (e.matches) closeDrawer(false);
+      });
+    }
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && drawer.classList.contains("is-open")) {
         closeDrawer(true);
@@ -752,7 +759,7 @@
     DATA.zones.forEach((z) => {
       const opt = document.createElement("option");
       opt.value = z.id;
-      opt.textContent = `${z.name} — ${z.desc}`;
+      opt.textContent = z.name;
       zoneSelect.appendChild(opt);
     });
 
